@@ -9,13 +9,17 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Pencil } from "lucide-react";
 import { dateIt } from "@/lib/format";
 import { rapportiniKeys } from "@/lib/rapportini.keys";
-import { getRapportino, archiveRapportino } from "@/lib/rapportini.functions";
+import { getRapportino, archiveRapportino, getRapportinoModifiche } from "@/lib/rapportini.functions";
+import { canEditRapportinoByState } from "@/lib/rapportini.permissions";
+import { formatUltimaModifica, type RapportinoModificaRow } from "@/lib/rapportini-modifiche";
 import { getRapportinoCosto, ricalcolaCostoStoricoRapportino } from "@/lib/personale-costi.functions";
 import { RapportinoActionsMenu, StatoBadge } from "@/components/rapportini/actions-menu";
 import { PersonaleSection } from "@/components/rapportini/personale-section";
+import { ModificaRapportinoDialog } from "@/components/rapportini/modifica-dialog";
+import { StoricoModificheSection } from "@/components/rapportini/storico-modifiche-section";
 import { BolleSection } from "@/components/rapportini/bolle-section";
 import { SubappaltatoriSection } from "@/components/rapportini/subappaltatori-section";
 import { DocumentiEntityPanel } from "@/components/documenti/documenti-entity-panel";
@@ -61,6 +65,7 @@ function RapportinoDetailPage() {
   const getFn = useServerFn(getRapportino);
   const costFn = useServerFn(getRapportinoCosto);
   const archFn = useServerFn(archiveRapportino);
+  const modificheFn = useServerFn(getRapportinoModifiche);
 
   const { data: r, isLoading, error } = useQuery({
     queryKey: rapportiniKeys.detail(rapportinoId),
@@ -84,6 +89,13 @@ function RapportinoDetailPage() {
     enabled: canViewEcon && !!r,
   });
 
+  const { data: modifiche = [], isLoading: modificheLoading } = useQuery({
+    queryKey: rapportiniKeys.modifiche(rapportinoId),
+    queryFn: async () => (await modificheFn({ data: { rapportino_id: rapportinoId } })) as RapportinoModificaRow[],
+    enabled: !!r,
+  });
+
+  const [editOpen, setEditOpen] = useState(false);
   const [archOpen, setArchOpen] = useState(false);
   const [motivo, setMotivo] = useState("");
   const arch = useMutation({
@@ -136,6 +148,12 @@ function RapportinoDetailPage() {
   const costoTotaleManodopera =
     Math.round(costiAttivi.reduce((s, c) => s + Number(c.costo_totale ?? 0), 0) * 100) / 100;
   const readOnly = !!r.archived_at || r.stato === "annullato";
+  const canEdit = canEditRapportinoByState(r as any, {
+    userId: user.userId,
+    roles: user.roles,
+    canAccessCommessa: true,
+  });
+  const ultimaModifica = modifiche[0] ?? null;
   const readOnlyBolle = !bolleModificabili(r as any, user.roles);
   const readOnlySubappalti = !rapportinoModificabile(r as any);
 
@@ -144,10 +162,19 @@ function RapportinoDetailPage() {
     <div>
       <PageHeader
         title={`Rapportino del ${dateIt(r.data)}`}
-        description={`${fullName(r.user)} · ${Number(r.ore ?? 0).toFixed(2)} ore`}
+        description={
+          ultimaModifica
+            ? `${fullName(r.user)} · ${Number(r.ore ?? 0).toFixed(2)} ore · ${formatUltimaModifica(ultimaModifica.modificato_da_nome, ultimaModifica.modificato_at)}`
+            : `${fullName(r.user)} · ${Number(r.ore ?? 0).toFixed(2)} ore`
+        }
         actions={
-          <div className="flex gap-2 items-center">
+          <div className="flex flex-wrap gap-2 items-center">
             <StatoBadge stato={r.stato} archived={!!r.archived_at} />
+            {canEdit && (
+              <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
+                <Pencil className="h-4 w-4 mr-1" /> Modifica
+              </Button>
+            )}
             <RapportinoActionsMenu row={r as any} onArchive={() => setArchOpen(true)} />
             <Button variant="outline" size="sm" onClick={() => navigate({ to: "/rapportini" })}>
               <ArrowLeft className="h-4 w-4 mr-1" /> Indietro
@@ -163,6 +190,9 @@ function RapportinoDetailPage() {
           <TabsTrigger value="bolle">Bolle e materiali</TabsTrigger>
           <TabsTrigger value="subappalti">Subappaltatori</TabsTrigger>
           <TabsTrigger value="documenti">Documenti</TabsTrigger>
+          <TabsTrigger value="storico">
+            Storico modifiche{modifiche.length > 0 ? ` (${modifiche.length})` : ""}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="riepilogo">
@@ -277,7 +307,7 @@ function RapportinoDetailPage() {
         </TabsContent>
 
         <TabsContent value="personale">
-          <PersonaleSection rapportinoId={rapportinoId} readOnly={readOnly} />
+          <PersonaleSection rapportinoId={rapportinoId} readOnly={!canEdit} />
 
           {canViewEcon && (
             <Card className="mt-4">
@@ -347,7 +377,20 @@ function RapportinoDetailPage() {
             />
           </div>
         </TabsContent>
+
+        <TabsContent value="storico">
+          <StoricoModificheSection modifiche={modifiche} isLoading={modificheLoading} />
+        </TabsContent>
       </Tabs>
+
+      {editOpen && (
+        <ModificaRapportinoDialog
+          rapportino={r}
+          canViewEcon={canViewEcon}
+          open={editOpen}
+          onOpenChange={setEditOpen}
+        />
+      )}
 
       <Dialog open={storicoOpen} onOpenChange={setStoricoOpen}>
         <DialogContent>

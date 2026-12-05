@@ -12,6 +12,11 @@ export type RapportinoRow = {
   created_by: string | null;
   cantiere_id: string | null;
   archived_at: string | null;
+  commessa?: {
+    stato?: string | null;
+    closed_at?: string | null;
+    archived_at?: string | null;
+  } | null;
 };
 
 export type PermCtx = {
@@ -24,6 +29,18 @@ export type PermCtx = {
 };
 
 const has = (roles: AppRole[], ...want: AppRole[]) => want.some((r) => roles.includes(r));
+
+export function isCommessaChiusa(
+  commessa?: { stato?: string | null; closed_at?: string | null; archived_at?: string | null } | null,
+): boolean {
+  if (!commessa) return false;
+  return (
+    !!commessa.closed_at ||
+    !!commessa.archived_at ||
+    commessa.stato === "completata" ||
+    commessa.stato === "annullata"
+  );
+}
 
 function isAuthor(r: RapportinoRow, userId: string | null) {
   return !!userId && (r.user_id === userId || r.created_by === userId);
@@ -80,11 +97,28 @@ export function canCancelRapportino(r: RapportinoRow, ctx: PermCtx): boolean {
   return false;
 }
 
-/** Modificabile via update_rapportino: solo bozza */
+/**
+ * Modificabile via correggi_rapportino / update_rapportino:
+ * - bloccato se archiviato, annullato o commessa chiusa/completata/annullata;
+ * - proprietario, amministratore, amministrazione, responsabile_commessa (con accesso): sempre (anche approvato);
+ * - capocantiere: solo i propri e solo prima dell'approvazione (bozza, inviato, respinto);
+ * - ufficio_tecnico: come oggi (solo bozza);
+ * - operaio e altri ruoli: come oggi (propri solo in bozza).
+ */
 export function canEditRapportinoByState(r: RapportinoRow, ctx: PermCtx): boolean {
   if (r.archived_at) return false;
-  if (r.stato !== "bozza") return false;
-  return isAuthor(r, ctx.userId) || isAdminExt(ctx.roles);
+  if (r.stato === "annullato") return false;
+  if (isCommessaChiusa(r.commessa)) return false;
+
+  if (has(ctx.roles, "proprietario", "amministratore", "amministrazione")) return true;
+  if (has(ctx.roles, "responsabile_commessa") && ctx.canAccessCommessa) return true;
+
+  const author = isAuthor(r, ctx.userId);
+  if (has(ctx.roles, "capocantiere") && author && r.stato !== "approvato") return true;
+  if (has(ctx.roles, "ufficio_tecnico") && r.stato === "bozza") return true;
+  if (author && r.stato === "bozza") return true;
+
+  return false;
 }
 
 /** Archiviabile: bozza/respinto (autore o admin ext); annullato solo prop/admin; inviato/approvato mai */

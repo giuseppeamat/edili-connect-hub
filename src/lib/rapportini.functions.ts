@@ -39,7 +39,10 @@ async function enrichRapportini(context: any, rows: any[]) {
       ? context.supabase.from("profiles").select("id, nome, cognome, email").in("id", userIds)
       : Promise.resolve({ data: [] as any[] }),
     commIds.length
-      ? context.supabase.from("commesse").select("id, codice, denominazione").in("id", commIds)
+      ? context.supabase
+          .from("commesse")
+          .select("id, codice, denominazione, stato, closed_at, archived_at")
+          .in("id", commIds)
       : Promise.resolve({ data: [] as any[] }),
     cantIds.length
       ? context.supabase.from("cantieri").select("id, codice, nome").in("id", cantIds)
@@ -494,4 +497,181 @@ export const cancelRapportino = createServerFn({ method: "POST" })
         _id: data.id, _expected_updated_at: data.expected_updated_at, _reason: data.reason,
       });
     } catch (e) { throw new Error(mapServerError(e)); }
+  });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CORREZIONE RAPPORTINO + ANTEPRIMA COSTI + STORICO MODIFICHE (Blocco F1)
+// ─────────────────────────────────────────────────────────────────────────────
+const rigaPersonaleCorreggiSchema = z.object({
+  membro_id: uuid,
+  ore: z.number().positive().max(24),
+  nota: z.string().max(500).nullable().optional(),
+  mansione: z.string().max(100).nullable().optional(),
+});
+
+const correggiSchema = z
+  .object({
+    id: uuid,
+    expected_updated_at: iso,
+    commessa_id: uuid.nullable().optional(),
+    cantiere_id: uuid.nullable().optional(),
+    clear_cantiere: z.boolean().optional(),
+    fase_id: uuid.nullable().optional(),
+    clear_fase: z.boolean().optional(),
+    data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data non valida").nullable().optional(),
+    ora_inizio: z.string().nullable().optional(),
+    clear_ora_inizio: z.boolean().optional(),
+    ora_fine: z.string().nullable().optional(),
+    clear_ora_fine: z.boolean().optional(),
+    pausa_minuti: z.number().int().min(0).max(24 * 60).nullable().optional(),
+    ore: z.number().positive().max(MAX_ORE_TESTATA).nullable().optional(),
+    descrizione_lavori: z.string().trim().min(1, "Descrizione lavori obbligatoria").max(2000).nullable().optional(),
+    note: z.string().max(4000).nullable().optional(),
+    clear_note: z.boolean().optional(),
+    righe_personale: z.array(rigaPersonaleCorreggiSchema).max(50).nullable().optional(),
+    motivo: z.string().max(1000).nullable().optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.ora_inizio && v.ora_fine && v.ora_fine < v.ora_inizio) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Ora fine antecedente all'ora inizio",
+        path: ["ora_fine"],
+      });
+    }
+    if (v.data) {
+      const max = new Date();
+      max.setDate(max.getDate() + 1);
+      const maxIso = max.toISOString().slice(0, 10);
+      if (v.data > maxIso) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Data futura oltre il limite consentito (max domani)",
+          path: ["data"],
+        });
+      }
+    }
+    if (v.righe_personale) {
+      const seen = new Set<string>();
+      let tot = 0;
+      for (const r of v.righe_personale) {
+        if (seen.has(r.membro_id)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "La stessa persona è stata inserita due volte",
+            path: ["righe_personale"],
+          });
+        }
+        seen.add(r.membro_id);
+        tot += r.ore;
+      }
+      if (tot > MAX_ORE_TESTATA) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Ore totali oltre il massimo consentito (${MAX_ORE_TESTATA})`,
+          path: ["righe_personale"],
+        });
+      }
+    }
+  });
+
+export const correggiRapportino = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => correggiSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    try {
+      await currentOrgId(context);
+      const { data: res, error } = await context.supabase.rpc("correggi_rapportino" as any, {
+        _id: data.id,
+        _expected_updated_at: data.expected_updated_at,
+        _commessa_id: data.commessa_id ?? null,
+        _cantiere_id: data.cantiere_id ?? null,
+        _clear_cantiere: !!data.clear_cantiere,
+        _fase_id: data.fase_id ?? null,
+        _clear_fase: !!data.clear_fase,
+        _data: data.data ?? null,
+        _ora_inizio: data.ora_inizio ?? null,
+        _clear_ora_inizio: !!data.clear_ora_inizio,
+        _ora_fine: data.ora_fine ?? null,
+        _clear_ora_fine: !!data.clear_ora_fine,
+        _pausa_minuti: data.pausa_minuti ?? null,
+        _ore: data.ore ?? null,
+        _descrizione_lavori: data.descrizione_lavori ?? null,
+        _note: data.note ?? null,
+        _clear_note: !!data.clear_note,
+        _righe_personale:
+          data.righe_personale != null
+            ? data.righe_personale.map((r) => ({
+                membro_id: r.membro_id,
+                ore: r.ore,
+                nota: r.nota?.trim() ? r.nota.trim() : null,
+                mansione: r.mansione?.trim() ? r.mansione.trim() : null,
+              }))
+            : null,
+        _motivo: data.motivo?.trim() ? data.motivo.trim() : null,
+      });
+      if (error) throw error;
+      const row = Array.isArray(res) ? res[0] : res;
+      if (!row?.id) throw new Error("Salvataggio fallito");
+      return row as {
+        id: string;
+        stato: string;
+        updated_at: string;
+        modifica_id: string | null;
+        righe_contabilizzate: number;
+        righe_tariffa_mancante: number;
+        righe_conflitto: number;
+        cambio_periodo: boolean;
+      };
+    } catch (e) {
+      throw new Error(mapServerError(e));
+    }
+  });
+
+export const previewCorreggiRapportino = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: uuid,
+        new_data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+        righe_personale: z
+          .array(z.object({ membro_id: uuid, ore: z.number().positive().max(24) }))
+          .max(50)
+          .nullable()
+          .optional(),
+        ore: z.number().positive().max(MAX_ORE_TESTATA).nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    try {
+      await currentOrgId(context);
+      const { data: res, error } = await context.supabase.rpc("preview_correggi_rapportino" as any, {
+        _id: data.id,
+        _new_data: data.new_data ?? null,
+        _righe_personale: data.righe_personale ?? null,
+        _ore: data.ore ?? null,
+      });
+      if (error) throw error;
+      return (Array.isArray(res) ? res[0] : res) ?? null;
+    } catch (e) {
+      throw new Error(mapServerError(e));
+    }
+  });
+
+export const getRapportinoModifiche = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ rapportino_id: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    try {
+      await currentOrgId(context);
+      const { data: rows, error } = await context.supabase.rpc("get_rapportino_modifiche" as any, {
+        _rapportino_id: data.rapportino_id,
+      });
+      if (error) throw error;
+      return (rows ?? []) as any[];
+    } catch (e) {
+      throw new Error(mapServerError(e));
+    }
   });

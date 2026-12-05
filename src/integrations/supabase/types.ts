@@ -3255,6 +3255,68 @@ export type Database = {
           },
         ]
       }
+      rapportini_modifiche: {
+        Row: {
+          dopo: NonNullable<Json>
+          dopo_economico: Json | null
+          id: string
+          modificato_at: string
+          modificato_da: string | null
+          motivo: string | null
+          organization_id: string
+          prima: NonNullable<Json>
+          prima_economico: Json | null
+          rapportino_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          dopo: NonNullable<Json>
+          dopo_economico?: Json | null
+          id?: string
+          modificato_at?: string
+          modificato_da?: string | null
+          motivo?: string | null
+          organization_id: string
+          prima: NonNullable<Json>
+          prima_economico?: Json | null
+          rapportino_id: string
+        }
+        Update: {
+          dopo?: NonNullable<Json>
+          dopo_economico?: Json | null
+          id?: string
+          modificato_at?: string
+          modificato_da?: string | null
+          motivo?: string | null
+          organization_id?: string
+          prima?: NonNullable<Json>
+          prima_economico?: Json | null
+          rapportino_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rapportini_modifiche_modificato_da_fkey"
+            columns: ["modificato_da"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rapportini_modifiche_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rapportini_modifiche_rap_fk"
+            columns: ["rapportino_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "rapportini"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
       rapportini_personale: {
         Row: {
           annullato_at: string | null
@@ -3680,6 +3742,16 @@ export type Database = {
       }
     }
     Functions: {
+      _assert_can_edit_rapportino: {
+        Args: {
+          _me: string
+          _rap: Omit<
+            Database["public"]["Tables"]["rapportini"]["Row"],
+            Database["public"]["Tables"]["rapportini"]["ComputedFields"]
+          >
+        }
+        Returns: undefined
+      }
       _assert_commessa_budget_mutabile: {
         Args: { _commessa_id: string }
         Returns: undefined
@@ -3871,6 +3943,13 @@ export type Database = {
       _rap_membro_effettivo: {
         Args: { _membro_id: string; _org: string; _user_id: string }
         Returns: string
+      }
+      _rap_snapshot: {
+        Args: { _rapportino_id: string }
+        Returns: {
+          economico: Json
+          operativo: Json
+        }[]
       }
       _recalculate_labor_budget_voce: {
         Args: {
@@ -4099,6 +4178,39 @@ export type Database = {
           _responsabile_id?: string
         }
         Returns: string
+      }
+      correggi_rapportino: {
+        Args: {
+          _cantiere_id?: string
+          _clear_cantiere?: boolean
+          _clear_fase?: boolean
+          _clear_note?: boolean
+          _clear_ora_fine?: boolean
+          _clear_ora_inizio?: boolean
+          _commessa_id?: string
+          _data?: string
+          _descrizione_lavori?: string
+          _expected_updated_at: string
+          _fase_id?: string
+          _id: string
+          _motivo?: string
+          _note?: string
+          _ora_fine?: string
+          _ora_inizio?: string
+          _ore?: number
+          _pausa_minuti?: number
+          _righe_personale?: Json
+        }
+        Returns: {
+          cambio_periodo: boolean
+          id: string
+          modifica_id: string
+          righe_conflitto: number
+          righe_contabilizzate: number
+          righe_tariffa_mancante: number
+          stato: string
+          updated_at: string
+        }[]
       }
       create_commessa_budget_voce: {
         Args: {
@@ -4403,6 +4515,22 @@ export type Database = {
         Args: { _rapportino_id: string }
         Returns: Json
       }
+      get_rapportino_modifiche: {
+        Args: { _rapportino_id: string }
+        Returns: {
+          can_see_costs: boolean
+          dopo: Json
+          dopo_economico: Json
+          id: string
+          modificato_at: string
+          modificato_da: string
+          modificato_da_nome: string
+          motivo: string
+          prima: Json
+          prima_economico: Json
+          rapportino_id: string
+        }[]
+      }
       get_rapportino_personale: {
         Args: { _rapportino_id: string }
         Returns: {
@@ -4508,6 +4636,26 @@ export type Database = {
         Returns: string[]
       }
       notifiche_sweep: { Args: Record<PropertyKey, never>; Returns: number }
+      preview_correggi_rapportino: {
+        Args: {
+          _id: string
+          _new_data?: string
+          _ore?: number
+          _righe_personale?: Json
+        }
+        Returns: {
+          cambio_periodo: boolean
+          costo_dopo: number
+          costo_prima: number
+          dettaglio: Json
+          gia_contabilizzato: boolean
+          periodo_dopo: string
+          periodo_prima: string
+          righe_conflitto: number
+          righe_tariffa_mancante: number
+          visibile: boolean
+        }[]
+      }
       recalculate_commessa_avanzamento: {
         Args: { _commessa_id: string }
         Returns: number

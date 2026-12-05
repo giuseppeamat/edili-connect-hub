@@ -23,6 +23,7 @@ export const rapportiniKeys = {
   byCantiere: (cantiereId: string, f?: RapportinoFilters) =>
     [...rapportiniKeys.all, "by-cantiere", cantiereId, f ?? {}] as const,
   detail: (id: string) => [...rapportiniKeys.all, "detail", id] as const,
+  modifiche: (id: string) => [...rapportiniKeys.all, "detail", id, "modifiche"] as const,
   assignable: {
     commesse: () => [...rapportiniKeys.all, "assignable", "commesse"] as const,
     cantieri: (commessaId: string) =>

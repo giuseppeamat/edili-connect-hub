@@ -91,6 +91,7 @@ export function PersonaleSection({
   const invalidaAggregati = () => {
     qc.invalidateQueries({ queryKey: personaleKey });
     qc.invalidateQueries({ queryKey: rapportiniKeys.all });
+    qc.invalidateQueries({ queryKey: rapportiniKeys.modifiche(rapportinoId) });
     qc.invalidateQueries({ queryKey: ["rapportino", rapportinoId, "costi"] });
     qc.invalidateQueries({ queryKey: ["commesse-board"] });
     qc.invalidateQueries({ queryKey: ["commessa-detail"] });
