@@ -1140,6 +1140,57 @@ export type Database = {
           },
         ]
       }
+      computo_import_profili: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          formato: string
+          id: string
+          is_default: boolean
+          mapping: NonNullable<Json>
+          nome: string
+          nome_norm: string
+          organization_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          formato?: string
+          id?: string
+          is_default?: boolean
+          mapping: NonNullable<Json>
+          nome: string
+          nome_norm: string
+          organization_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          formato?: string
+          id?: string
+          is_default?: boolean
+          mapping?: NonNullable<Json>
+          nome?: string
+          nome_norm?: string
+          organization_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "computo_import_profili_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       costi_struttura: {
         Row: {
           anni_ammortamento: number | null
@@ -2799,6 +2850,7 @@ export type Database = {
           quantita: number
           ricarico_pct: number
           sconto_pct: number
+          titolo_breve: string | null
           totale: number
           unita_misura: string | null
           updated_at: string
@@ -2828,6 +2880,7 @@ export type Database = {
           quantita?: number
           ricarico_pct?: number
           sconto_pct?: number
+          titolo_breve?: string | null
           totale?: number
           unita_misura?: string | null
           updated_at?: string
@@ -2856,6 +2909,7 @@ export type Database = {
           quantita?: number
           ricarico_pct?: number
           sconto_pct?: number
+          titolo_breve?: string | null
           totale?: number
           unita_misura?: string | null
           updated_at?: string
@@ -2894,6 +2948,71 @@ export type Database = {
             columns: ["preventivo_id", "organization_id"]
             isOneToOne: false
             referencedRelation: "preventivi"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
+      preventivo_voci_dettagli: {
+        Row: {
+          created_at: string
+          descrizione: string
+          id: string
+          misura: string | null
+          ordine: number
+          organization_id: string
+          preventivo_id: string
+          quantita: number
+          unita_misura: string | null
+          updated_at: string
+          voce_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          descrizione: string
+          id?: string
+          misura?: string | null
+          ordine?: number
+          organization_id: string
+          preventivo_id: string
+          quantita?: number
+          unita_misura?: string | null
+          updated_at?: string
+          voce_id: string
+        }
+        Update: {
+          created_at?: string
+          descrizione?: string
+          id?: string
+          misura?: string | null
+          ordine?: number
+          organization_id?: string
+          preventivo_id?: string
+          quantita?: number
+          unita_misura?: string | null
+          updated_at?: string
+          voce_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "preventivo_voci_dettagli_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "preventivo_voci_dettagli_prev_org_fkey"
+            columns: ["preventivo_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "preventivi"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "preventivo_voci_dettagli_voce_org_fkey"
+            columns: ["voce_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "preventivo_voci"
             referencedColumns: ["id", "organization_id"]
           },
         ]
@@ -4624,6 +4743,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      delete_computo_import_profilo: {
+        Args: { _id: string }
+        Returns: undefined
+      }
       distribuisci_pesi_equamente: {
         Args: { _commessa_id: string }
         Returns: number
@@ -4811,6 +4934,23 @@ export type Database = {
           _strategy: string
         }
         Returns: Json
+      }
+      import_computo_excel_preventivo: {
+        Args: {
+          _nuovo_preventivo?: Json
+          _payload?: Json
+          _preventivo_id?: string
+        }
+        Returns: {
+          categorie_create: number
+          categorie_riutilizzate: number
+          dettagli_importati: number
+          numero: string
+          preventivo_id: string
+          sinonimi_aggiunti: number
+          sottovoci_catalogo_create: number
+          voci_importate: number
+        }[]
       }
       is_access_active: {
         Args: { _org: string; _user: string }
@@ -5085,6 +5225,20 @@ export type Database = {
         }
         Returns: {
           id: string
+          updated_at: string
+        }[]
+      }
+      save_computo_import_profilo: {
+        Args: {
+          _id?: string
+          _is_default?: boolean
+          _mapping?: Json
+          _nome?: string
+        }
+        Returns: {
+          id: string
+          is_default: boolean
+          nome: string
           updated_at: string
         }[]
       }

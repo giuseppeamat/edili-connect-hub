@@ -24,6 +24,7 @@ import {
   linkCategoriaPreventivoCatalogo,
 } from "@/lib/catalogo.functions";
 import { AggiungiDaCatalogoDialog } from "@/components/preventivi/aggiungi-da-catalogo-dialog";
+import { ImportaComputoDialog } from "@/components/preventivi/importa-computo-dialog";
 import { PreventivoCostoStruttura } from "@/components/costi-struttura/preventivo-costo-struttura";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -102,6 +103,18 @@ function PreventivoEditor() {
       (await supabase.from("preventivo_voci").select("*").eq("preventivo_id", id).order("ordine")).data ?? [],
   });
 
+  const { data: vociDettagli = [] } = useQuery({
+    queryKey: ["preventivo-voci-dettagli", id],
+    queryFn: async () =>
+      (
+        await supabase
+          .from("preventivo_voci_dettagli" as any)
+          .select("id, voce_id, ordine, descrizione, misura, unita_misura, quantita")
+          .eq("preventivo_id", id)
+          .order("ordine")
+      ).data ?? [],
+  });
+
   const { data: clientiList = [] } = useQuery({
     queryKey: ["clienti-lite"],
     queryFn: async () => (await supabase.from("clienti").select("id, denominazione, ragione_sociale").order("denominazione")).data ?? [],
@@ -122,6 +135,7 @@ function PreventivoEditor() {
     qc.invalidateQueries({ queryKey: ["preventivo", id] });
     qc.invalidateQueries({ queryKey: ["preventivo-cat", id] });
     qc.invalidateQueries({ queryKey: ["preventivo-voci", id] });
+    qc.invalidateQueries({ queryKey: ["preventivo-voci-dettagli", id] });
     qc.invalidateQueries({ queryKey: ["preventivi"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
   };
@@ -241,13 +255,20 @@ function PreventivoEditor() {
           <div className="flex flex-wrap gap-2">
             <AddCategoriaButton preventivoId={id} disabled={readOnly} onDone={invalidateAll} upsertFn={upsertCatFn} />
             {!readOnly && preventivo.stato === "bozza" && (
-              <AggiungiDaCatalogoDialog
-                preventivoId={id}
-                macrovoci={catalogo?.macrovoci ?? []}
-                categorieEsistenti={categorie as any[]}
-                canSeeCosts={catalogo?.can_see_costs === true}
-                onDone={invalidateAll}
-              />
+              <>
+                <AggiungiDaCatalogoDialog
+                  preventivoId={id}
+                  macrovoci={catalogo?.macrovoci ?? []}
+                  categorieEsistenti={categorie as any[]}
+                  canSeeCosts={catalogo?.can_see_costs === true}
+                  onDone={invalidateAll}
+                />
+                <ImportaComputoDialog
+                  mode="existing"
+                  preventivoId={id}
+                  onImported={invalidateAll}
+                />
+              </>
             )}
           </div>
 
@@ -258,6 +279,7 @@ function PreventivoEditor() {
               key={cat.id}
               cat={cat}
               voci={voci.filter((v: any) => v.categoria_id === cat.id)}
+              dettagliByVoce={vociDettagli}
               macrovociCatalogo={catalogo?.macrovoci ?? []}
               onLinkCatalogo={(macroId: string | null) =>
                 linkCatCatalogoFn({ data: { categoria_id: cat.id, macrovoce_id: macroId } })
@@ -364,7 +386,7 @@ function AddCategoriaButton({ preventivoId, disabled, onDone, upsertFn }: any) {
   );
 }
 
-function CategoriaCard({ cat, voci, macrovociCatalogo, onLinkCatalogo, preventivoId, readOnly, defaultIva, onChanged, onDeleteCat, onMoveCat, upsertVoceFn, deleteVoceFn, moveVoceFn, duplicateVoceFn }: any) {
+function CategoriaCard({ cat, voci, dettagliByVoce, macrovociCatalogo, onLinkCatalogo, preventivoId, readOnly, defaultIva, onChanged, onDeleteCat, onMoveCat, upsertVoceFn, deleteVoceFn, moveVoceFn, duplicateVoceFn }: any) {
   const linkedMacro = (macrovociCatalogo ?? []).find((m: any) => m.id === cat.catalogo_macrovoce_id);
   return (
     <Card>
@@ -435,6 +457,7 @@ function CategoriaCard({ cat, voci, macrovociCatalogo, onLinkCatalogo, preventiv
             {voci.map((v: any) => (
               <VoceRow
                 key={v.id} v={v} readOnly={readOnly}
+                dettagli={(dettagliByVoce ?? []).filter((d: any) => d.voce_id === v.id)}
                 onSave={(patch: any) => upsertVoceFn({ data: { id: v.id, preventivo_id: preventivoId, categoria_id: cat.id, ...patch } }).then(() => { toast.success("Voce aggiornata"); onChanged(); }).catch((e: any) => toast.error(e?.message))}
                 onDelete={() => confirm("Eliminare la voce?") && deleteVoceFn({ data: { id: v.id } }).then(() => { toast.success("Eliminata"); onChanged(); })}
                 onMove={(dir: "up" | "down") => moveVoceFn({ data: { id: v.id, direction: dir } }).then(onChanged)}
@@ -453,14 +476,53 @@ function CategoriaCard({ cat, voci, macrovociCatalogo, onLinkCatalogo, preventiv
   );
 }
 
-function VoceRow({ v, readOnly, onSave, onDelete, onMove, onDuplicate }: any) {
+function VoceRow({ v, dettagli = [], readOnly, onSave, onDelete, onMove, onDuplicate }: any) {
   const [edit, setEdit] = useState(false);
+  const [showFullDesc, setShowFullDesc] = useState(false);
+  const [showDettagli, setShowDettagli] = useState(false);
   const [f, setF] = useState<any>(v);
   useEffect(() => setF(v), [v]);
+  const hasLongDesc = Boolean(v.titolo_breve && v.descrizione && v.descrizione !== v.titolo_breve);
   if (!edit) {
     return (
       <TableRow>
-        <TableCell className="align-top">{v.descrizione}</TableCell>
+        <TableCell className="align-top space-y-1">
+          <div className="flex flex-wrap items-baseline gap-1.5">
+            {v.codice && (
+              <Badge variant="outline" className="font-mono text-[11px] px-1.5 py-0">
+                {v.codice}
+              </Badge>
+            )}
+            <span>{hasLongDesc && !showFullDesc ? v.titolo_breve : v.descrizione}</span>
+          </div>
+          {(hasLongDesc || dettagli.length > 0) && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              {hasLongDesc && (
+                <button type="button" onClick={() => setShowFullDesc((s) => !s)} className="underline hover:text-foreground">
+                  {showFullDesc ? "Riduci testo" : "Descrizione completa"}
+                </button>
+              )}
+              {dettagli.length > 0 && (
+                <button type="button" onClick={() => setShowDettagli((s) => !s)} className="underline hover:text-foreground">
+                  {showDettagli ? `Nascondi misure (${dettagli.length})` : `Misure / dettagli (${dettagli.length})`}
+                </button>
+              )}
+            </div>
+          )}
+          {showDettagli && dettagli.length > 0 && (
+            <div className="mt-1 rounded border bg-muted/30 p-2 space-y-1 text-xs">
+              {dettagli.map((d: any) => (
+                <div key={d.id} className="flex flex-wrap justify-between gap-2 border-t first:border-t-0 pt-1 first:pt-0">
+                  <span>{d.descrizione}</span>
+                  <span className="text-muted-foreground tabular-nums">
+                    {d.misura ? `Misura: ${d.misura} · ` : ""}
+                    Q.tà: <strong className="text-foreground">{Number(d.quantita).toLocaleString("it-IT", { maximumFractionDigits: 2 })}</strong> {d.unita_misura ?? v.unita_misura ?? ""}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </TableCell>
         <TableCell>{v.unita_misura ?? "—"}</TableCell>
         <TableCell className="text-right">{Number(v.quantita).toFixed(2)}</TableCell>
         <TableCell className="text-right">{eur(v.costo_unitario)}</TableCell>

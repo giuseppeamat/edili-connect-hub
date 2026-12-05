@@ -4,6 +4,9 @@ import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { createPreventivo } from "@/lib/preventivi.functions";
+import { ImportaComputoDialog } from "@/components/preventivi/importa-computo-dialog";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { canManageCatalogo } from "@/lib/catalogo";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,6 +63,8 @@ function PreventiviPage() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const createFn = useServerFn(createPreventivo);
+  const { data: me } = useCurrentUser();
+  const canManage = canManageCatalogo(me?.roles ?? []);
 
   const [q, setQ] = useState("");
   const [stato, setStato] = useState<string>("tutti");
@@ -159,6 +164,16 @@ function PreventiviPage() {
         title="Preventivi"
         description={`${filtered.length} di ${items.length} preventivi`}
         actions={
+          <div className="flex flex-wrap items-center gap-2">
+          {canManage && (
+            <ImportaComputoDialog
+              mode="new"
+              clienti={clienti as any[]}
+              onImported={(res) => {
+                navigate({ to: "/preventivi/$id", params: { id: res.preventivo_id } });
+              }}
+            />
+          )}
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" />Nuovo preventivo</Button></DialogTrigger>
             <DialogContent>
@@ -183,6 +198,7 @@ function PreventiviPage() {
               </form>
             </DialogContent>
           </Dialog>
+          </div>
         }
       />
 

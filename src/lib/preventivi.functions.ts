@@ -261,7 +261,7 @@ const upsertVoceSchema = z.object({
   categoria_id: z.string().uuid(),
   ordine: z.number().int().min(0).optional(),
   codice: z.string().max(50).nullable().optional(),
-  descrizione: z.string().trim().min(1).max(2000),
+  descrizione: z.string().trim().min(1).max(10000),
   unita_misura: z.string().max(20).nullable().optional(),
   quantita: z.number().min(0),
   costo_unitario: z.number().min(0).optional(),
