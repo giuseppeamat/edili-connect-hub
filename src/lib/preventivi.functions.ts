@@ -444,6 +444,7 @@ export const duplicatePreventivo = createServerFn({ method: "POST" })
       const { data: newCat, error: catErr } = await context.supabase.from("preventivo_categorie").insert({
         organization_id: organizationId, preventivo_id: created.id,
         titolo: cat.titolo, descrizione: cat.descrizione, posizione: cat.posizione,
+        catalogo_macrovoce_id: (cat as any).catalogo_macrovoce_id ?? null,
       }).select("id").single();
       if (catErr) throw catErr;
       const { data: voci } = await context.supabase
@@ -455,6 +456,7 @@ export const duplicatePreventivo = createServerFn({ method: "POST" })
           descrizione: v.descrizione, unita_misura: v.unita_misura, quantita: v.quantita,
           costo_unitario: v.costo_unitario, ricarico_pct: v.ricarico_pct, prezzo_unitario: v.prezzo_unitario,
           sconto_pct: v.sconto_pct, maggiorazione_pct: v.maggiorazione_pct, iva_pct: v.iva_pct, note: v.note,
+          catalogo_sottovoce_id: v.catalogo_sottovoce_id ?? null,
         }));
         const { error: vErr } = await context.supabase.from("preventivo_voci").insert(rows);
         if (vErr) throw vErr;

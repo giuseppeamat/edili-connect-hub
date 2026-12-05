@@ -191,6 +191,184 @@ export type Database = {
           },
         ]
       }
+      catalogo_macrovoci: {
+        Row: {
+          archived_at: string | null
+          archived_by: string | null
+          codice: string | null
+          created_at: string
+          created_by: string | null
+          descrizione: string
+          descrizione_norm: string
+          id: string
+          ordine: number
+          organization_id: string
+          sinonimi: string[]
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
+          codice?: string | null
+          created_at?: string
+          created_by?: string | null
+          descrizione: string
+          descrizione_norm: string
+          id?: string
+          ordine?: number
+          organization_id: string
+          sinonimi?: string[]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          archived_at?: string | null
+          archived_by?: string | null
+          codice?: string | null
+          created_at?: string
+          created_by?: string | null
+          descrizione?: string
+          descrizione_norm?: string
+          id?: string
+          ordine?: number
+          organization_id?: string
+          sinonimi?: string[]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalogo_macrovoci_archived_by_fkey"
+            columns: ["archived_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "catalogo_macrovoci_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "catalogo_macrovoci_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "catalogo_macrovoci_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      catalogo_sottovoci: {
+        Row: {
+          archived_at: string | null
+          archived_by: string | null
+          codice: string | null
+          costo_riferimento: number | null
+          created_at: string
+          created_by: string | null
+          descrizione: string
+          descrizione_norm: string
+          id: string
+          macrovoce_id: string
+          ordine: number
+          ore_per_unita: number | null
+          organization_id: string
+          prezzo_riferimento: number | null
+          sinonimi: string[]
+          unita_misura: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
+          codice?: string | null
+          costo_riferimento?: number | null
+          created_at?: string
+          created_by?: string | null
+          descrizione: string
+          descrizione_norm: string
+          id?: string
+          macrovoce_id: string
+          ordine?: number
+          ore_per_unita?: number | null
+          organization_id: string
+          prezzo_riferimento?: number | null
+          sinonimi?: string[]
+          unita_misura?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          archived_at?: string | null
+          archived_by?: string | null
+          codice?: string | null
+          costo_riferimento?: number | null
+          created_at?: string
+          created_by?: string | null
+          descrizione?: string
+          descrizione_norm?: string
+          id?: string
+          macrovoce_id?: string
+          ordine?: number
+          ore_per_unita?: number | null
+          organization_id?: string
+          prezzo_riferimento?: number | null
+          sinonimi?: string[]
+          unita_misura?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalogo_sottovoci_archived_by_fkey"
+            columns: ["archived_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "catalogo_sottovoci_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "catalogo_sottovoci_macro_fk"
+            columns: ["macrovoce_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "catalogo_macrovoci"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "catalogo_sottovoci_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "catalogo_sottovoci_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cliente_contatti: {
         Row: {
           archived_at: string | null
@@ -2418,6 +2596,7 @@ export type Database = {
       }
       preventivo_categorie: {
         Row: {
+          catalogo_macrovoce_id: string | null
           created_at: string
           descrizione: string | null
           id: string
@@ -2431,6 +2610,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          catalogo_macrovoce_id?: string | null
           created_at?: string
           descrizione?: string | null
           id?: string
@@ -2443,6 +2623,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          catalogo_macrovoce_id?: string | null
           created_at?: string
           descrizione?: string | null
           id?: string
@@ -2455,6 +2636,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "preventivo_categorie_catalogo_fk"
+            columns: ["catalogo_macrovoce_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "catalogo_macrovoci"
+            referencedColumns: ["id", "organization_id"]
+          },
           {
             foreignKeyName: "preventivo_categorie_organization_id_fkey"
             columns: ["organization_id"]
@@ -2589,6 +2777,7 @@ export type Database = {
       preventivo_voci: {
         Row: {
           capitolo: string | null
+          catalogo_sottovoce_id: string | null
           categoria: string | null
           categoria_id: string | null
           codice: string | null
@@ -2617,6 +2806,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           capitolo?: string | null
+          catalogo_sottovoce_id?: string | null
           categoria?: string | null
           categoria_id?: string | null
           codice?: string | null
@@ -2644,6 +2834,7 @@ export type Database = {
         }
         Update: {
           capitolo?: string | null
+          catalogo_sottovoce_id?: string | null
           categoria?: string | null
           categoria_id?: string | null
           codice?: string | null
@@ -2670,6 +2861,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "preventivo_voci_catalogo_fk"
+            columns: ["catalogo_sottovoce_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "catalogo_sottovoci"
+            referencedColumns: ["id", "organization_id"]
+          },
           {
             foreignKeyName: "preventivo_voci_categoria_org_fkey"
             columns: ["categoria_id", "organization_id"]
@@ -3752,6 +3950,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      _assert_can_manage_catalogo: {
+        Args: { _org: string }
+        Returns: undefined
+      }
       _assert_commessa_budget_mutabile: {
         Args: { _commessa_id: string }
         Returns: undefined
@@ -3826,6 +4028,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      _catalogo_clean_sinonimi: {
+        Args: { _sinonimi: string[] }
+        Returns: string[]
       }
       _cbv_audit: {
         Args: { _action: string; _entity_id: string; _meta: Json; _org: string }
@@ -3969,6 +4175,18 @@ export type Database = {
         Args: { _data: string; _membro_id: string; _org: string }
         Returns: number
       }
+      add_voci_da_catalogo_preventivo: {
+        Args: {
+          _macrovoce_id: string
+          _preventivo_id: string
+          _sottovoci_ids: string[]
+        }
+        Returns: {
+          categoria_id: string
+          categoria_riutilizzata: boolean
+          voci_aggiunte: number
+        }[]
+      }
       admin_set_member_active: {
         Args: { _active: boolean; _actor: string; _org: string; _user: string }
         Returns: undefined
@@ -3997,6 +4215,14 @@ export type Database = {
       }
       archive_bolla: {
         Args: { _archive: boolean; _id: string }
+        Returns: string
+      }
+      archive_catalogo_macrovoce: {
+        Args: { _expected_updated_at: string; _id: string; _restore?: boolean }
+        Returns: string
+      }
+      archive_catalogo_sottovoce: {
+        Args: { _expected_updated_at: string; _id: string; _restore?: boolean }
         Returns: string
       }
       archive_commessa_budget_voce: {
@@ -4095,6 +4321,7 @@ export type Database = {
           updated_at: string
         }[]
       }
+      catalogo_normalize_text: { Args: { _val: string }; Returns: string }
       change_commessa_stato: {
         Args: {
           _commessa_id: string
@@ -4415,6 +4642,10 @@ export type Database = {
           id: string
         }[]
       }
+      ensure_catalogo_lavorazioni: {
+        Args: { _org: string }
+        Returns: undefined
+      }
       ensure_costi_struttura_categorie: {
         Args: { _org: string }
         Returns: undefined
@@ -4422,6 +4653,10 @@ export type Database = {
       get_bolla: { Args: { _id: string }; Returns: Json }
       get_cantiere_costi_extra: {
         Args: { _cantiere_id: string }
+        Returns: Json
+      }
+      get_catalogo_lavorazioni: {
+        Args: { _include_archived?: boolean }
         Returns: Json
       }
       get_commessa_costi_extra: {
@@ -4607,6 +4842,10 @@ export type Database = {
             }
             Returns: boolean
           }
+      link_categoria_preventivo_catalogo: {
+        Args: { _categoria_id: string; _macrovoce_id?: string }
+        Returns: undefined
+      }
       link_member_to_user: {
         Args: { _member_id: string; _org: string; _user_id: string }
         Returns: undefined
@@ -4623,6 +4862,14 @@ export type Database = {
       mark_notifica_read: {
         Args: { _id: string; _read?: boolean }
         Returns: string
+      }
+      move_catalogo_macrovoce: {
+        Args: { _direction: string; _id: string }
+        Returns: undefined
+      }
+      move_catalogo_sottovoce: {
+        Args: { _direction: string; _id: string }
+        Returns: undefined
       }
       notif_users_by_roles: {
         Args: {
@@ -4808,6 +5055,39 @@ export type Database = {
         }[]
       }
       save_bolla: { Args: { _bolla: Json; _righe: Json }; Returns: string }
+      save_catalogo_macrovoce: {
+        Args: {
+          _codice?: string
+          _descrizione?: string
+          _expected_updated_at?: string
+          _id?: string
+          _ordine?: number
+          _sinonimi?: string[]
+        }
+        Returns: {
+          id: string
+          updated_at: string
+        }[]
+      }
+      save_catalogo_sottovoce: {
+        Args: {
+          _codice?: string
+          _costo_riferimento?: number
+          _descrizione?: string
+          _expected_updated_at?: string
+          _id?: string
+          _macrovoce_id?: string
+          _ordine?: number
+          _ore_per_unita?: number
+          _prezzo_riferimento?: number
+          _sinonimi?: string[]
+          _unita_misura?: string
+        }
+        Returns: {
+          id: string
+          updated_at: string
+        }[]
+      }
       save_prezzo_materiale: {
         Args: {
           _data: string

@@ -29,6 +29,20 @@
       "when": 1796485942443,
       "tag": "0003_rapportini_modifiche_revoke_default_privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796486671658,
+      "tag": "0004_catalogo_lavorazioni_e_collegamento_preventivi",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796486921140,
+      "tag": "0005_fix_add_voci_da_catalogo_ambiguous_col",
+      "breakpoints": true
     }
   ]
 }

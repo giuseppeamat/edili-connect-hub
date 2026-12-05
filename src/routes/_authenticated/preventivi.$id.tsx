@@ -18,6 +18,12 @@ import {
   convertToCommessa,
   generatePreventivoPdfFn,
 } from "@/lib/preventivi.functions";
+import {
+  catalogoKeys,
+  getCatalogoLavorazioni,
+  linkCategoriaPreventivoCatalogo,
+} from "@/lib/catalogo.functions";
+import { AggiungiDaCatalogoDialog } from "@/components/preventivi/aggiungi-da-catalogo-dialog";
 import { PreventivoCostoStruttura } from "@/components/costi-struttura/preventivo-costo-struttura";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -30,7 +36,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ArrowLeft, Plus, Save, Trash2, ArrowUp, ArrowDown, Copy, FileText, HardHat, GitBranch } from "lucide-react";
+import { ArrowLeft, Plus, Save, Trash2, ArrowUp, ArrowDown, Copy, FileText, HardHat, GitBranch, Link2 } from "lucide-react";
 import { eur } from "@/lib/format";
 import { toast } from "sonner";
 
@@ -69,6 +75,8 @@ function PreventivoEditor() {
   const duplicatePrevFn = useServerFn(duplicatePreventivo);
   const convertFn = useServerFn(convertToCommessa);
   const generatePdfFn = useServerFn(generatePreventivoPdfFn);
+  const getCatalogoFn = useServerFn(getCatalogoLavorazioni);
+  const linkCatCatalogoFn = useServerFn(linkCategoriaPreventivoCatalogo);
 
   const { data: preventivo, isLoading } = useQuery({
     queryKey: ["preventivo", id],
@@ -97,6 +105,11 @@ function PreventivoEditor() {
   const { data: clientiList = [] } = useQuery({
     queryKey: ["clienti-lite"],
     queryFn: async () => (await supabase.from("clienti").select("id, denominazione, ragione_sociale").order("denominazione")).data ?? [],
+  });
+
+  const { data: catalogo } = useQuery({
+    queryKey: catalogoKeys.list(false),
+    queryFn: async () => await getCatalogoFn({ data: { includeArchived: false } }),
   });
 
   // Local header state (only sends changed on save)
@@ -225,7 +238,18 @@ function PreventivoEditor() {
         {/* ------ VOCI ------ */}
         <TabsContent value="voci" className="space-y-4">
           {readOnly && <p className="text-sm text-muted-foreground">Questa versione non è modificabile.</p>}
-          <AddCategoriaButton preventivoId={id} disabled={readOnly} onDone={invalidateAll} upsertFn={upsertCatFn} />
+          <div className="flex flex-wrap gap-2">
+            <AddCategoriaButton preventivoId={id} disabled={readOnly} onDone={invalidateAll} upsertFn={upsertCatFn} />
+            {!readOnly && preventivo.stato === "bozza" && (
+              <AggiungiDaCatalogoDialog
+                preventivoId={id}
+                macrovoci={catalogo?.macrovoci ?? []}
+                categorieEsistenti={categorie as any[]}
+                canSeeCosts={catalogo?.can_see_costs === true}
+                onDone={invalidateAll}
+              />
+            )}
+          </div>
 
           {categorie.length === 0 && <Card><CardContent className="py-8 text-center text-muted-foreground">Nessuna categoria. Aggiungine una per iniziare.</CardContent></Card>}
 
@@ -234,6 +258,15 @@ function PreventivoEditor() {
               key={cat.id}
               cat={cat}
               voci={voci.filter((v: any) => v.categoria_id === cat.id)}
+              macrovociCatalogo={catalogo?.macrovoci ?? []}
+              onLinkCatalogo={(macroId: string | null) =>
+                linkCatCatalogoFn({ data: { categoria_id: cat.id, macrovoce_id: macroId } })
+                  .then(() => {
+                    toast.success(macroId ? "Categoria collegata al catalogo" : "Collegamento al catalogo rimosso");
+                    invalidateAll();
+                  })
+                  .catch((e: any) => toast.error(e?.message))
+              }
               preventivoId={id}
               readOnly={readOnly}
               defaultIva={Number(preventivo.iva_default_pct ?? 22)}
@@ -331,16 +364,43 @@ function AddCategoriaButton({ preventivoId, disabled, onDone, upsertFn }: any) {
   );
 }
 
-function CategoriaCard({ cat, voci, preventivoId, readOnly, defaultIva, onChanged, onDeleteCat, onMoveCat, upsertVoceFn, deleteVoceFn, moveVoceFn, duplicateVoceFn }: any) {
+function CategoriaCard({ cat, voci, macrovociCatalogo, onLinkCatalogo, preventivoId, readOnly, defaultIva, onChanged, onDeleteCat, onMoveCat, upsertVoceFn, deleteVoceFn, moveVoceFn, duplicateVoceFn }: any) {
+  const linkedMacro = (macrovociCatalogo ?? []).find((m: any) => m.id === cat.catalogo_macrovoce_id);
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <div>
-          <CardTitle className="text-base">{cat.titolo}</CardTitle>
+      <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 space-y-0">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle className="text-base">{cat.titolo}</CardTitle>
+            {linkedMacro && (
+              <Badge variant="secondary" className="text-xs font-normal">
+                <Link2 className="h-3 w-3 mr-1" />
+                {linkedMacro.descrizione}
+              </Badge>
+            )}
+          </div>
           {cat.descrizione && <p className="text-sm text-muted-foreground mt-1">{cat.descrizione}</p>}
         </div>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {!readOnly && <>
+            <Select
+              value={cat.catalogo_macrovoce_id ?? "__none__"}
+              onValueChange={(v) => onLinkCatalogo(v === "__none__" ? null : v)}
+            >
+              <SelectTrigger className="h-8 w-[190px] text-xs" aria-label="Collega a macrovoce catalogo">
+                <SelectValue placeholder="Collega a catalogo" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">— Nessun collegamento —</SelectItem>
+                {(macrovociCatalogo ?? [])
+                  .filter((m: any) => !m.archived_at || m.id === cat.catalogo_macrovoce_id)
+                  .map((m: any) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.codice ? `${m.codice} — ` : ""}{m.descrizione}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
             <Button size="icon" variant="ghost" onClick={() => onMoveCat("up")}><ArrowUp className="h-4 w-4" /></Button>
             <Button size="icon" variant="ghost" onClick={() => onMoveCat("down")}><ArrowDown className="h-4 w-4" /></Button>
             <Button size="icon" variant="ghost" onClick={onDeleteCat}><Trash2 className="h-4 w-4 text-destructive" /></Button>

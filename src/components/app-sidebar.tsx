@@ -15,6 +15,7 @@ import {
   Hammer,
   Bell,
   PiggyBank,
+  BookOpen,
 } from "lucide-react";
 import {
   Sidebar,
@@ -37,6 +38,7 @@ const items: NavItem[] = [
   { title: "Fornitori", url: "/fornitori", icon: Truck, hideForRoles: ["operaio", "cliente", "fornitore"] },
   { title: "Subappaltatori", url: "/subappaltatori", icon: Hammer, hideForRoles: ["operaio", "cliente", "fornitore"] },
   { title: "Preventivi", url: "/preventivi", icon: FileText, hideForRoles: ["operaio", "cliente", "fornitore"] },
+  { title: "Catalogo lavorazioni", url: "/catalogo-lavorazioni", icon: BookOpen, hideForRoles: ["cliente", "fornitore"] },
   { title: "Commesse", url: "/commesse", icon: HardHat },
   { title: "Rapportini", url: "/rapportini", icon: ClipboardList },
   { title: "Costi personale", url: "/costi-personale", icon: Wallet, onlyForRoles: ["proprietario", "amministratore", "amministrazione"] },
