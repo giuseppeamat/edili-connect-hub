@@ -110,6 +110,41 @@ describe("coerenza matematica", () => {
   it("senza totale documento non si avvisa", () => {
     expect(verificaTotali([{ totale_riga: 10 }], null).ok).toBe(true);
   });
+
+  it("righe di reso e DDT di reso sono coerenti con totali negativi o positivi su carta", () => {
+    expect(
+      rigaCoerente({ quantita: 5, prezzo_unitario: 20, totale_riga: -100, tipo_riga: "reso" }),
+    ).toBe(true);
+    expect(
+      rigaCoerente({ quantita: 5, prezzo_unitario: 20, totale_riga: 100, tipo_riga: "reso" }, true),
+    ).toBe(true);
+
+    const miste = verificaTotali(
+      [
+        { quantita: 10, prezzo_unitario: 20, totale_riga: 200, tipo_riga: "normale" },
+        { quantita: 2, prezzo_unitario: 25, totale_riga: -50, tipo_riga: "reso" },
+      ],
+      150,
+    );
+    expect(miste.ok).toBe(true);
+    expect(miste.sommaRighe).toBe(150);
+
+    const ddtResoNeg = verificaTotali(
+      [{ quantita: 4, prezzo_unitario: 30, totale_riga: -120, tipo_riga: "reso" }],
+      -120,
+      true,
+    );
+    expect(ddtResoNeg.ok).toBe(true);
+    expect(ddtResoNeg.sommaRighe).toBe(-120);
+
+    const ddtResoPosSuCarta = verificaTotali(
+      [{ quantita: 4, prezzo_unitario: 30, totale_riga: 120 }],
+      120,
+      true,
+    );
+    expect(ddtResoPosSuCarta.ok).toBe(true);
+    expect(ddtResoPosSuCarta.sommaRighe).toBe(-120);
+  });
 });
 
 describe("qualità estrazione", () => {

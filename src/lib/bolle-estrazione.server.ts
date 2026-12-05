@@ -34,6 +34,7 @@ const schema = z.object({
   riferimento_commessa: campo,
   riferimento_cantiere: campo,
   note: campo,
+  is_reso: z.boolean(),
   totale_imponibile: z.string().nullable(),
   totale_iva: z.string().nullable(),
   totale_documento: z.string().nullable(),
@@ -47,6 +48,7 @@ const schema = z.object({
       sconto_pct: z.string().nullable(),
       iva_pct: z.string().nullable(),
       totale_riga: z.string().nullable(),
+      tipo_riga: z.enum(["normale", "reso"]),
       confidence: z.number(),
     }),
   ),
@@ -60,6 +62,8 @@ Regole tassative:
 - numeri e importi vanno riportati come nel documento (es. "1.234,56");
 - le date vanno riportate come nel documento (es. "21/09/2026");
 - includi una riga per ogni materiale/articolo consegnato;
+- imposta is_reso = true se il documento è un DDT di reso, reso merce o restituzione al fornitore, altrimenti false;
+- su ogni riga imposta tipo_riga = "reso" se si tratta di un reso/storno o se riporta quantità/importo negativo, altrimenti "normale";
 - se il documento non è una bolla o un DDT, restituisci tutti i campi null.`;
 
 export type EstrazioneGrezza = {
@@ -152,20 +156,33 @@ export async function estraiBolla(input: {
     riferimento_commessa: toCampo(raw.riferimento_commessa),
     riferimento_cantiere: toCampo(raw.riferimento_cantiere),
     note: toCampo(raw.note),
+    is_reso: Boolean(raw.is_reso),
     totale_imponibile: parseNumeroIt(raw.totale_imponibile),
     totale_iva: parseNumeroIt(raw.totale_iva),
     totale_documento: parseNumeroIt(raw.totale_documento),
-    righe: (raw.righe ?? []).slice(0, 200).map((r) => ({
-      codice_articolo: r.codice_articolo?.trim() || null,
-      descrizione: r.descrizione?.trim() || null,
-      quantita: parseNumeroIt(r.quantita),
-      unita_misura: r.unita_misura?.trim() || null,
-      prezzo_unitario: parseNumeroIt(r.prezzo_unitario),
-      sconto_pct: parseNumeroIt(r.sconto_pct),
-      iva_pct: parseNumeroIt(r.iva_pct),
-      totale_riga: parseNumeroIt(r.totale_riga),
-      confidence: Number(r.confidence ?? 0),
-    })),
+    righe: (raw.righe ?? []).slice(0, 200).map((r) => {
+      const q = parseNumeroIt(r.quantita);
+      const p = parseNumeroIt(r.prezzo_unitario);
+      const tr = parseNumeroIt(r.totale_riga);
+      const isResoRiga =
+        Boolean(raw.is_reso) ||
+        r.tipo_riga === "reso" ||
+        (q !== null && q < 0) ||
+        (p !== null && p < 0) ||
+        (tr !== null && tr < 0);
+      return {
+        codice_articolo: r.codice_articolo?.trim() || null,
+        descrizione: r.descrizione?.trim() || null,
+        quantita: q !== null ? Math.abs(q) : null,
+        unita_misura: r.unita_misura?.trim() || null,
+        prezzo_unitario: p !== null ? Math.abs(p) : null,
+        sconto_pct: parseNumeroIt(r.sconto_pct),
+        iva_pct: parseNumeroIt(r.iva_pct),
+        totale_riga: tr !== null ? (isResoRiga ? -Math.abs(tr) : tr) : null,
+        tipo_riga: isResoRiga ? "reso" : "normale",
+        confidence: Number(r.confidence ?? 0),
+      };
+    }),
   };
 
   return { estratto, metodo: usaFile ? "ocr_ai" : "testo_digitale" };

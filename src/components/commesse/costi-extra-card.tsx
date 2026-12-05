@@ -4,12 +4,16 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getCommessaCostiExtra } from "@/lib/subappaltatori.functions";
 import { extraKeys } from "@/lib/rapportini-extra.keys";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { eur } from "@/lib/format";
 
 function Voce({ label, value }: { label: string; value: number }) {
+  const n = Number(value ?? 0);
   return (
     <div>
       <div className="text-xs uppercase text-muted-foreground tracking-wide">{label}</div>
-      <div className="text-sm mt-1">€ {Number(value ?? 0).toFixed(2)}</div>
+      <div className={`text-sm mt-1 ${n < 0 ? "text-destructive font-medium" : ""}`}>
+        {eur(n)}
+      </div>
     </div>
   );
 }

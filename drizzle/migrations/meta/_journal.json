@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796484526303,
+      "tag": "0000_bolle_resi_tipo_riga_e_ddt_reso",
+      "breakpoints": true
+    }
+  ]
+}

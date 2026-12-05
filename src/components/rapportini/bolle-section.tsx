@@ -7,11 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Plus, Trash2, Pencil, Ban } from "lucide-react";
-import { dateIt } from "@/lib/format";
+import { dateIt, eur } from "@/lib/format";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { listSoggetti } from "@/lib/subappaltatori.functions";
 import { listMateriali } from "@/lib/materiali.functions";
@@ -29,6 +30,7 @@ import {
   totaleRiga,
   validaRigheBolla,
   validaTestataBolla,
+  type TipoRigaBolla,
 } from "@/lib/rapportini-extra";
 import { extraKeys, invalidaCostiExtra } from "@/lib/rapportini-extra.keys";
 
@@ -43,9 +45,10 @@ type RigaDraft = {
   prezzo_unitario: string;
   sconto_pct: string;
   iva_pct: string;
+  tipo_riga: TipoRigaBolla;
 };
 
-const rigaVuota = (): RigaDraft => ({
+const rigaVuota = (tipo: TipoRigaBolla = "normale"): RigaDraft => ({
   materiale_id: NONE,
   descrizione: "",
   codice_articolo: "",
@@ -54,6 +57,7 @@ const rigaVuota = (): RigaDraft => ({
   prezzo_unitario: "",
   sconto_pct: "0",
   iva_pct: "22",
+  tipo_riga: tipo,
 });
 
 export function BolleSection({
@@ -101,6 +105,7 @@ export function BolleSection({
   const [dataBolla, setDataBolla] = useState("");
   const [dataConsegna, setDataConsegna] = useState("");
   const [note, setNote] = useState("");
+  const [isReso, setIsReso] = useState(false);
   const [righe, setRighe] = useState<RigaDraft[]>([rigaVuota()]);
   const [annullaTarget, setAnnullaTarget] = useState<any | null>(null);
   const [annullaMotivo, setAnnullaMotivo] = useState("");
@@ -114,17 +119,20 @@ export function BolleSection({
     setDataBolla(new Date().toISOString().slice(0, 10));
     setDataConsegna("");
     setNote("");
+    setIsReso(false);
     setRighe([rigaVuota()]);
     setOpen(true);
   };
 
   const apriModifica = (b: any) => {
+    const bollaReso = Boolean(b.is_reso);
     setEditId(b.id);
     setFornitoreId(b.fornitore_id ?? "");
     setNumero(b.numero_bolla ?? "");
     setDataBolla(b.data_bolla ?? "");
     setDataConsegna(b.data_consegna ?? "");
     setNote(b.note ?? "");
+    setIsReso(bollaReso);
     setRighe(
       (b.righe ?? []).map((r: any) => ({
         materiale_id: r.materiale_id ?? NONE,
@@ -135,13 +143,14 @@ export function BolleSection({
         prezzo_unitario: r.prezzo_unitario != null ? String(r.prezzo_unitario) : "",
         sconto_pct: String(r.sconto_pct ?? 0),
         iva_pct: r.iva_pct != null ? String(r.iva_pct) : "",
+        tipo_riga: bollaReso || r.tipo_riga === "reso" ? "reso" : "normale",
       })),
     );
-    if (!(b.righe ?? []).length) setRighe([rigaVuota()]);
+    if (!(b.righe ?? []).length) setRighe([rigaVuota(bollaReso ? "reso" : "normale")]);
     setOpen(true);
   };
 
-  const totali = useMemo(() => totaliBolla(righe), [righe]);
+  const totali = useMemo(() => totaliBolla(righe, isReso), [righe, isReso]);
   const errore =
     validaTestataBolla({ fornitore_id: fornitoreId, numero_bolla: numero, data_bolla: dataBolla }) ??
     validaRigheBolla(righe);
@@ -158,6 +167,7 @@ export function BolleSection({
             data_bolla: dataBolla,
             data_consegna: dataConsegna || null,
             note: note.trim() || null,
+            is_reso: isReso,
           },
           righe: righe.map((r) => ({
             materiale_id: r.materiale_id === NONE ? null : r.materiale_id,
@@ -168,6 +178,7 @@ export function BolleSection({
             prezzo_unitario: canSeeEcon && r.prezzo_unitario !== "" ? Number(r.prezzo_unitario) : null,
             sconto_pct: r.sconto_pct !== "" ? Number(r.sconto_pct) : 0,
             iva_pct: r.iva_pct !== "" ? Number(r.iva_pct) : null,
+            tipo_riga: isReso ? "reso" : r.tipo_riga,
           })),
         },
       }),
@@ -203,7 +214,11 @@ export function BolleSection({
             <div className="text-sm font-medium">Bolle e materiali</div>
             <div className="text-xs text-muted-foreground">
               {(bolle as any[]).length} bolle
-              {canSeeEcon && ` · € ${totaleMateriali.toFixed(2)} di materiali`}
+              {canSeeEcon && (
+                <span className={totaleMateriali < 0 ? " text-destructive font-medium" : ""}>
+                  {` · ${eur(totaleMateriali)} di materiali`}
+                </span>
+              )}
             </div>
             {stato === "approvato" && !readOnlyBolle && (
               <div className="mt-1 text-xs text-amber-700 bg-amber-50 dark:bg-amber-950/30 px-2 py-1 rounded">
@@ -232,18 +247,29 @@ export function BolleSection({
           <div className="text-sm text-muted-foreground">Nessuna bolla registrata in questa giornata.</div>
         ) : (
           <div className="space-y-3">
-            {(bolle as any[]).map((b) => (
+            {(bolle as any[]).map((b) => {
+              const haResi = (b.righe ?? []).some((r: any) => r.tipo_riga === "reso");
+              return (
               <div key={b.id} className="rounded-md border p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <div className="text-sm font-medium">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       {b.fornitore_nome ?? "—"} · n. {b.numero_bolla}
+                      {b.is_reso ? (
+                        <Badge variant="destructive">DDT di reso</Badge>
+                      ) : haResi ? (
+                        <Badge variant="destructive">Con resi</Badge>
+                      ) : null}
                     </div>
                     <div className="text-xs text-muted-foreground">
                       {dateIt(b.data_bolla)}
                       {b.data_consegna ? ` · consegna ${dateIt(b.data_consegna)}` : ""}
                       {` · ${(b.righe ?? []).length} righe`}
-                      {canSeeEcon && b.imponibile != null && ` · € ${Number(b.imponibile).toFixed(2)}`}
+                      {canSeeEcon && b.imponibile != null && (
+                        <span className={Number(b.imponibile) < 0 ? " text-destructive font-medium" : ""}>
+                          {` · ${eur(Number(b.imponibile))}`}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -262,21 +288,34 @@ export function BolleSection({
                   </div>
                 </div>
                 <div className="mt-2 space-y-1 text-xs">
-                  {(b.righe ?? []).map((r: any) => (
+                  {(b.righe ?? []).map((r: any) => {
+                    const isResoRiga = Boolean(b.is_reso) || r.tipo_riga === "reso";
+                    return (
                     <div key={r.id} className="flex justify-between gap-2 border-b py-1 last:border-0">
-                      <span className="truncate">
+                      <span className="flex items-center gap-1.5 truncate">
+                        {isResoRiga && (
+                          <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+                            Reso
+                          </Badge>
+                        )}
                         {r.descrizione}
                         {r.unita_misura ? ` · ${r.unita_misura}` : ""}
                       </span>
                       <span className="shrink-0 text-muted-foreground">
                         {Number(r.quantita).toFixed(2)}
-                        {canSeeEcon && r.totale_riga != null && ` · € ${Number(r.totale_riga).toFixed(2)}`}
+                        {canSeeEcon && r.totale_riga != null && (
+                          <span className={Number(r.totale_riga) < 0 ? " text-destructive font-medium" : ""}>
+                            {` · ${eur(Number(r.totale_riga))}`}
+                          </span>
+                        )}
                       </span>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </CardContent>
@@ -319,9 +358,72 @@ export function BolleSection({
             </div>
           </div>
 
+          <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="rap-bolla-reso" className="text-sm font-medium cursor-pointer">
+                  DDT di reso
+                </Label>
+                {isReso && <Badge variant="destructive">Reso</Badge>}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Segna l'intera bolla come reso: inserisci quantità e prezzi positivi, gli importi
+                risulteranno negativi.
+              </p>
+            </div>
+            <Switch
+              id="rap-bolla-reso"
+              checked={isReso}
+              onCheckedChange={(checked) => {
+                setIsReso(checked);
+                setRighe((arr) =>
+                  arr.map((x) => ({ ...x, tipo_riga: checked ? "reso" : "normale" })),
+                );
+              }}
+            />
+          </div>
+
           <div className="mt-2 space-y-2">
-            {righe.map((r, i) => (
-              <div key={i} className="grid gap-2 md:grid-cols-12 items-end border-b pb-2">
+            {righe.map((r, i) => {
+              const rigaReso = isReso || r.tipo_riga === "reso";
+              const totRiga = totaleRiga(r, isReso);
+              return (
+              <div
+                key={i}
+                className={`rounded-md border p-2 space-y-2 ${rigaReso ? "border-destructive/50 bg-destructive/5" : ""}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-medium text-muted-foreground">Riga {i + 1}</span>
+                    {rigaReso && <Badge variant="destructive">Reso</Badge>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Select
+                      value={rigaReso ? "reso" : "normale"}
+                      disabled={isReso}
+                      onValueChange={(v) =>
+                        setRighe((arr) =>
+                          arr.map((x, j) => (j === i ? { ...x, tipo_riga: v as TipoRigaBolla } : x)),
+                        )
+                      }
+                    >
+                      <SelectTrigger className="h-7 w-28 text-xs" aria-label={`Tipo riga ${i + 1}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="normale">Normale</SelectItem>
+                        <SelectItem value="reso">Reso</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      size="icon" variant="ghost" aria-label="Rimuovi riga"
+                      onClick={() => setRighe((arr) => (arr.length === 1 ? arr : arr.filter((_, j) => j !== i)))}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+                <div className="grid gap-2 md:grid-cols-12 items-end">
                 <div className="md:col-span-3">
                   <Label className="text-xs">Materiale</Label>
                   <Select
@@ -394,30 +496,40 @@ export function BolleSection({
                         onChange={(e) => setRighe((arr) => arr.map((x, j) => (j === i ? { ...x, iva_pct: e.target.value } : x)))}
                       />
                     </div>
-                    <div className="md:col-span-1 text-xs text-muted-foreground">
-                      {totaleRiga(r) != null ? `€ ${totaleRiga(r)!.toFixed(2)}` : "—"}
+                    <div
+                      className={`md:col-span-1 text-xs ${totRiga != null && totRiga < 0 ? "text-destructive font-medium" : "text-muted-foreground"}`}
+                    >
+                      {totRiga != null ? eur(totRiga) : "—"}
                     </div>
                   </>
                 )}
-                <div className="md:col-span-1 flex justify-end">
-                  <Button
-                    size="icon" variant="ghost" aria-label="Rimuovi riga"
-                    onClick={() => setRighe((arr) => (arr.length === 1 ? arr : arr.filter((_, j) => j !== i)))}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
                 </div>
               </div>
-            ))}
-            <Button size="sm" variant="outline" onClick={() => setRighe((a) => [...a, rigaVuota()])}>
+              );
+            })}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setRighe((a) => [...a, rigaVuota(isReso ? "reso" : "normale")])}
+            >
               <Plus className="h-4 w-4 mr-1" /> Aggiungi riga
             </Button>
           </div>
 
           {canSeeEcon && (
             <div className="mt-3 text-sm">
-              Imponibile <strong>€ {totali.imponibile.toFixed(2)}</strong> · IVA € {totali.iva.toFixed(2)} ·
-              Totale <strong>€ {totali.totale.toFixed(2)}</strong>
+              Imponibile{" "}
+              <strong className={totali.imponibile < 0 ? "text-destructive" : undefined}>
+                {eur(totali.imponibile)}
+              </strong>{" "}
+              · IVA{" "}
+              <span className={totali.iva < 0 ? "text-destructive" : undefined}>
+                {eur(totali.iva)}
+              </span>{" "}
+              · Totale{" "}
+              <strong className={totali.totale < 0 ? "text-destructive" : undefined}>
+                {eur(totali.totale)}
+              </strong>
             </div>
           )}
 

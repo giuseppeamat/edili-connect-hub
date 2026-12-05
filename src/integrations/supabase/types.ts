@@ -2914,6 +2914,7 @@ export type Database = {
           fornitore_id: string
           id: string
           imponibile: number | null
+          is_reso: boolean
           iva: number | null
           note: string | null
           numero_bolla: string
@@ -2939,6 +2940,7 @@ export type Database = {
           fornitore_id: string
           id?: string
           imponibile?: number | null
+          is_reso?: boolean
           iva?: number | null
           note?: string | null
           numero_bolla: string
@@ -2963,6 +2965,7 @@ export type Database = {
           fornitore_id?: string
           id?: string
           imponibile?: number | null
+          is_reso?: boolean
           iva?: number | null
           note?: string | null
           numero_bolla?: string
@@ -3034,6 +3037,7 @@ export type Database = {
           prezzo_unitario: number | null
           quantita: number
           sconto_pct: number
+          tipo_riga: string
           totale_riga: number | null
           unita_misura: string | null
           updated_at: string
@@ -3053,6 +3057,7 @@ export type Database = {
           prezzo_unitario?: number | null
           quantita: number
           sconto_pct?: number
+          tipo_riga?: string
           totale_riga?: number | null
           unita_misura?: string | null
           updated_at?: string
@@ -3071,6 +3076,7 @@ export type Database = {
           prezzo_unitario?: number | null
           quantita?: number
           sconto_pct?: number
+          tipo_riga?: string
           totale_riga?: number | null
           unita_misura?: string | null
           updated_at?: string

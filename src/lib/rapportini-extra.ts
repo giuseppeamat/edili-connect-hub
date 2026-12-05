@@ -29,6 +29,13 @@ export const STATO_BOLLA_LABEL: Record<string, string> = {
   annullata: "Annullata",
 };
 
+export type TipoRigaBolla = "normale" | "reso";
+
+export const TIPO_RIGA_BOLLA_LABEL: Record<TipoRigaBolla, string> = {
+  normale: "Normale",
+  reso: "Reso",
+};
+
 export const STATO_SUBAPPALTO_LABEL: Record<string, string> = {
   da_contabilizzare: "Da contabilizzare",
   contabilizzato: "Contabilizzato",
@@ -51,6 +58,7 @@ export type RigaBollaInput = {
   prezzo_unitario?: number | string | null;
   sconto_pct?: number | string | null;
   iva_pct?: number | string | null;
+  tipo_riga?: TipoRigaBolla | string | null;
 };
 
 const num = (v: unknown): number | null => {
@@ -59,25 +67,30 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+const round2 = (n: number) => {
+  const r = Math.round(n * 100) / 100;
+  return Object.is(r, -0) ? 0 : r;
+};
 
-/** Totale riga = quantità × prezzo × (1 − sconto%), arrotondato al centesimo. */
-export function totaleRiga(riga: RigaBollaInput): number | null {
+/** Totale riga = ±(quantità × prezzo × (1 − sconto%)), negativo per righe di reso o DDT di reso. */
+export function totaleRiga(riga: RigaBollaInput, bollaReso = false): number | null {
   const q = num(riga.quantita);
   const p = num(riga.prezzo_unitario);
   const s = num(riga.sconto_pct) ?? 0;
   if (q === null || p === null) return null;
-  return round2(q * p * (1 - s / 100));
+  const lordo = round2(q * p * (1 - s / 100));
+  const isReso = bollaReso || riga.tipo_riga === "reso";
+  return isReso ? round2(-lordo) : lordo;
 }
 
 export type TotaliBolla = { imponibile: number; iva: number; totale: number; righe: number };
 
-/** Totali della bolla: imponibile dalle sole righe con prezzo, IVA per riga. */
-export function totaliBolla(righe: RigaBollaInput[]): TotaliBolla {
+/** Totali della bolla: imponibile dalle sole righe con prezzo, IVA per riga (negativi per resi). */
+export function totaliBolla(righe: RigaBollaInput[], bollaReso = false): TotaliBolla {
   let imponibile = 0;
   let iva = 0;
   for (const r of righe ?? []) {
-    const t = totaleRiga(r);
+    const t = totaleRiga(r, bollaReso);
     if (t === null) continue;
     imponibile += t;
     const ivp = num(r.iva_pct);
@@ -100,6 +113,9 @@ export function validaRigheBolla(righe: RigaBollaInput[]): string | null {
     if (p !== null && p < 0) return `Prezzo non valido alla riga ${i + 1}`;
     const s = num(r.sconto_pct);
     if (s !== null && (s < 0 || s > 100)) return `Sconto non valido alla riga ${i + 1}`;
+    if (r.tipo_riga != null && r.tipo_riga !== "normale" && r.tipo_riga !== "reso") {
+      return `Tipo riga non valido alla riga ${i + 1}`;
+    }
   }
   return null;
 }

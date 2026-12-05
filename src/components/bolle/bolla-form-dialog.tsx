@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -34,7 +35,12 @@ import {
   listBollaOpzioni,
 } from "@/lib/bolle.functions";
 import { extraKeys, invalidaArchivioBolle } from "@/lib/rapportini-extra.keys";
-import { totaliBolla, validaRigheBolla } from "@/lib/rapportini-extra";
+import {
+  totaliBolla,
+  totaleRiga,
+  validaRigheBolla,
+  type TipoRigaBolla,
+} from "@/lib/rapportini-extra";
 import { classificaDuplicati, MSG_DUPLICATO, validaTestataArchivio } from "@/lib/bolle-archivio";
 import type { EsitoEstrazione } from "@/lib/bolle-estrazione.functions";
 import { LABEL_CONFIDENZA, livelloConfidenza, rigaCoerente } from "@/lib/bolle-estrazione";
@@ -51,9 +57,10 @@ type RigaDraft = {
   prezzo_unitario: string;
   sconto_pct: string;
   iva_pct: string;
+  tipo_riga: TipoRigaBolla;
 };
 
-const rigaVuota = (): RigaDraft => ({
+const rigaVuota = (tipo: TipoRigaBolla = "normale"): RigaDraft => ({
   materiale_id: NONE,
   descrizione: "",
   codice_articolo: "",
@@ -62,6 +69,7 @@ const rigaVuota = (): RigaDraft => ({
   prezzo_unitario: "",
   sconto_pct: "0",
   iva_pct: "22",
+  tipo_riga: tipo,
 });
 
 export function BollaFormDialog({
@@ -101,6 +109,7 @@ export function BollaFormDialog({
   const [cantiereId, setCantiereId] = useState(NONE);
   const [rapportinoId, setRapportinoId] = useState(NONE);
   const [note, setNote] = useState("");
+  const [isReso, setIsReso] = useState(false);
   const [righe, setRighe] = useState<RigaDraft[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [documentoId, setDocumentoId] = useState<string | null>(null);
@@ -136,6 +145,7 @@ export function BollaFormDialog({
     if (!open) return;
     if (!isEdit) {
       const e = estrazione?.esito;
+      const bollaReso = Boolean(e?.estratto.is_reso);
       setFornitoreId(e?.fornitore.fornitore_id ?? "");
       setNumero(e?.estratto.numero_bolla.value ?? "");
       setDataBolla(e?.estratto.data_bolla.value ?? new Date().toISOString().slice(0, 10));
@@ -144,16 +154,18 @@ export function BollaFormDialog({
       setCantiereId(preset?.cantiere_id ?? NONE);
       setRapportinoId(preset?.rapportino_id ?? NONE);
       setNote(e?.estratto.note.value ?? "");
+      setIsReso(bollaReso);
       setRighe(
         (e?.estratto.righe ?? []).map((r, i) => ({
           materiale_id: e?.righe_match[i]?.materiale_id ?? NONE,
           descrizione: r.descrizione ?? "",
           codice_articolo: r.codice_articolo ?? "",
-          quantita: r.quantita != null ? String(r.quantita) : "",
+          quantita: r.quantita != null ? String(Math.abs(r.quantita)) : "",
           unita_misura: r.unita_misura ?? "",
-          prezzo_unitario: r.prezzo_unitario != null ? String(r.prezzo_unitario) : "",
+          prezzo_unitario: r.prezzo_unitario != null ? String(Math.abs(r.prezzo_unitario)) : "",
           sconto_pct: r.sconto_pct != null ? String(r.sconto_pct) : "0",
           iva_pct: r.iva_pct != null ? String(r.iva_pct) : "22",
+          tipo_riga: bollaReso || r.tipo_riga === "reso" ? "reso" : "normale",
         })),
       );
       setFile(estrazione?.file ?? null);
@@ -162,6 +174,7 @@ export function BollaFormDialog({
       return;
     }
     if (!dettaglio) return;
+    const bollaReso = Boolean(dettaglio.is_reso);
     setFornitoreId(dettaglio.fornitore_id ?? "");
     setNumero(dettaglio.numero_bolla ?? "");
     setDataBolla(dettaglio.data_bolla ?? "");
@@ -170,6 +183,7 @@ export function BollaFormDialog({
     setCantiereId(dettaglio.cantiere_id ?? NONE);
     setRapportinoId(dettaglio.rapportino_id ?? NONE);
     setNote(dettaglio.note ?? "");
+    setIsReso(bollaReso);
     setDocumentoId(dettaglio.documento_id ?? null);
     setRighe(
       (dettaglio.righe ?? []).map((r: any) => ({
@@ -181,6 +195,7 @@ export function BollaFormDialog({
         prezzo_unitario: r.prezzo_unitario != null ? String(r.prezzo_unitario) : "",
         sconto_pct: String(r.sconto_pct ?? 0),
         iva_pct: r.iva_pct != null ? String(r.iva_pct) : "",
+        tipo_riga: bollaReso || r.tipo_riga === "reso" ? "reso" : "normale",
       })),
     );
   }, [open, isEdit, dettaglio, estrazione, preset]);
@@ -209,7 +224,7 @@ export function BollaFormDialog({
   const dup = useMemo(() => classificaDuplicati(duplicati as any, dataBolla), [duplicati, dataBolla]);
   const haDuplicati = dup.certi.length > 0 || dup.possibili.length > 0;
 
-  const totali = useMemo(() => totaliBolla(righe), [righe]);
+  const totali = useMemo(() => totaliBolla(righe, isReso), [righe, isReso]);
   const cantiereSel = (opzioni?.cantieri ?? []).find((k: any) => k.id === cantiereId);
   const errore =
     validaTestataArchivio({
@@ -272,6 +287,7 @@ export function BollaFormDialog({
             data_consegna: dataConsegna || null,
             note: note.trim() || null,
             documento_id: docId,
+            is_reso: isReso,
           },
           righe: righe.map((r) => ({
             materiale_id: r.materiale_id === NONE ? null : r.materiale_id,
@@ -283,6 +299,7 @@ export function BollaFormDialog({
               canSeeEcon && r.prezzo_unitario !== "" ? Number(r.prezzo_unitario) : null,
             sconto_pct: r.sconto_pct !== "" ? Number(r.sconto_pct) : 0,
             iva_pct: r.iva_pct !== "" ? Number(r.iva_pct) : null,
+            tipo_riga: isReso ? "reso" : r.tipo_riga,
           })),
         },
       });
@@ -343,6 +360,31 @@ export function BollaFormDialog({
                 onChange={(e) => setDataBolla(e.target.value)}
               />
             </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="b-reso" className="text-sm font-medium cursor-pointer">
+                  DDT di reso
+                </Label>
+                {isReso && <Badge variant="destructive">Reso</Badge>}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Segna l'intera bolla come reso: inserisci quantità e prezzi positivi, gli importi
+                verranno conteggiati in negativo.
+              </p>
+            </div>
+            <Switch
+              id="b-reso"
+              checked={isReso}
+              onCheckedChange={(checked) => {
+                setIsReso(checked);
+                setRighe((rs) =>
+                  rs.map((r) => ({ ...r, tipo_riga: checked ? "reso" : "normale" })),
+                );
+              }}
+            />
           </div>
 
           {haDuplicati && (
@@ -492,7 +534,7 @@ export function BollaFormDialog({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => setRighe((rs) => [...rs, rigaVuota()])}
+                onClick={() => setRighe((rs) => [...rs, rigaVuota(isReso ? "reso" : "normale")])}
               >
                 <Plus className="h-4 w-4 mr-1" />
                 Aggiungi materiale
@@ -504,8 +546,35 @@ export function BollaFormDialog({
               </p>
             )}
             <div className="space-y-3">
-              {righe.map((r, i) => (
-                <div key={i} className="rounded-md border p-3">
+              {righe.map((r, i) => {
+                const rigaReso = isReso || r.tipo_riga === "reso";
+                const totRiga = totaleRiga(r, isReso);
+                return (
+                <div
+                  key={i}
+                  className={`rounded-md border p-3 ${rigaReso ? "border-destructive/50 bg-destructive/5" : ""}`}
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-muted-foreground">Riga {i + 1}</span>
+                      {rigaReso && <Badge variant="destructive">Reso</Badge>}
+                    </div>
+                    <div className="w-32">
+                      <Select
+                        value={rigaReso ? "reso" : "normale"}
+                        disabled={isReso}
+                        onValueChange={(v) => setRiga(i, { tipo_riga: v as TipoRigaBolla })}
+                      >
+                        <SelectTrigger className="h-7 text-xs" aria-label={`Tipo riga ${i + 1}`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="normale">Normale</SelectItem>
+                          <SelectItem value="reso">Reso</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                     <div className="sm:col-span-2">
                       <Label className="text-xs">Materiale</Label>
@@ -551,6 +620,7 @@ export function BollaFormDialog({
                       <Label className="text-xs">Quantità *</Label>
                       <Input
                         type="number"
+                        min="0"
                         step="0.01"
                         value={r.quantita}
                         onChange={(e) => setRiga(i, { quantita: e.target.value })}
@@ -569,6 +639,7 @@ export function BollaFormDialog({
                           <Label className="text-xs">Prezzo unitario</Label>
                           <Input
                             type="number"
+                            min="0"
                             step="0.01"
                             value={r.prezzo_unitario}
                             onChange={(e) => setRiga(i, { prezzo_unitario: e.target.value })}
@@ -597,13 +668,11 @@ export function BollaFormDialog({
                   </div>
                   <div className="mt-2 flex items-center justify-between">
                     {canSeeEcon ? (
-                      <span className="text-xs text-muted-foreground">
+                      <span
+                        className={`text-xs ${totRiga != null && totRiga < 0 ? "text-destructive font-medium" : "text-muted-foreground"}`}
+                      >
                         Totale riga:{" "}
-                        {eur(
-                          Number(r.quantita || 0) *
-                            Number(r.prezzo_unitario || 0) *
-                            (1 - Number(r.sconto_pct || 0) / 100),
-                        )}
+                        {totRiga != null ? eur(totRiga) : "—"}
                       </span>
                     ) : (
                       <span />
@@ -618,13 +687,26 @@ export function BollaFormDialog({
                     </Button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
             {canSeeEcon && righe.length > 0 && (
-              <div className="mt-2 flex gap-3 text-sm">
-                <Badge variant="secondary">Imponibile {eur(totali.imponibile)}</Badge>
-                <Badge variant="secondary">IVA {eur(totali.iva)}</Badge>
-                <Badge>Totale {eur(totali.totale)}</Badge>
+              <div className="mt-2 flex flex-wrap gap-3 text-sm">
+                <Badge
+                  variant="secondary"
+                  className={totali.imponibile < 0 ? "text-destructive" : undefined}
+                >
+                  Imponibile {eur(totali.imponibile)}
+                </Badge>
+                <Badge
+                  variant="secondary"
+                  className={totali.iva < 0 ? "text-destructive" : undefined}
+                >
+                  IVA {eur(totali.iva)}
+                </Badge>
+                <Badge variant={totali.totale < 0 ? "destructive" : "default"}>
+                  Totale {eur(totali.totale)}
+                </Badge>
               </div>
             )}
           </div>
@@ -678,11 +760,14 @@ function CampoConfidenza({
 /** Riepilogo della lettura automatica: cosa è stato riconosciuto e cosa va controllato. */
 function EstrazioneRiepilogo({ esito, file }: { esito: EsitoEstrazione; file: File }) {
   const e = esito.estratto;
-  const righeIncoerenti = e.righe.filter((r) => !rigaCoerente(r)).length;
+  const righeIncoerenti = e.righe.filter((r) => !rigaCoerente(r, Boolean(e.is_reso))).length;
   return (
     <div className="rounded-md border bg-muted/40 p-3 text-sm space-y-2">
       <div className="flex items-center justify-between">
-        <span className="font-medium">Dati letti dal documento</span>
+        <div className="flex items-center gap-2">
+          <span className="font-medium">Dati letti dal documento</span>
+          {e.is_reso && <Badge variant="destructive">DDT di reso</Badge>}
+        </div>
         <Badge variant="outline">
           {esito.metodo === "testo_digitale" ? "PDF con testo" : "Lettura OCR"}
         </Badge>

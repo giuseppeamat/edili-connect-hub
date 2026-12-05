@@ -38,6 +38,7 @@ const rigaSchema = z.object({
   sconto_pct: z.number().min(0).max(100).nullable().optional(),
   iva_pct: z.number().min(0).max(100).nullable().optional(),
   note: z.string().max(500).nullable().optional(),
+  tipo_riga: z.enum(["normale", "reso"]).optional(),
 });
 
 export const saveRapportinoBolla = createServerFn({ method: "POST" })
@@ -56,6 +57,7 @@ export const saveRapportinoBolla = createServerFn({ method: "POST" })
           note: z.string().max(2000).nullable().optional(),
           stato: z.string().max(40).nullable().optional(),
           documento_id: nullableUuid,
+          is_reso: z.boolean().optional(),
         }),
         righe: z.array(rigaSchema).min(1, "Inserisci almeno una riga materiale").max(200),
       })
@@ -75,6 +77,7 @@ export const saveRapportinoBolla = createServerFn({ method: "POST" })
           note: data.bolla.note ?? null,
           stato: data.bolla.stato ?? null,
           documento_id: data.bolla.documento_id ?? null,
+          is_reso: data.bolla.is_reso ?? false,
         },
         _righe: data.righe.map((r) => ({
           materiale_id: r.materiale_id ?? null,
@@ -86,6 +89,7 @@ export const saveRapportinoBolla = createServerFn({ method: "POST" })
           sconto_pct: r.sconto_pct ?? 0,
           iva_pct: r.iva_pct ?? null,
           note: r.note ?? null,
+          tipo_riga: r.tipo_riga ?? "normale",
         })),
       });
       if (error) throw error;
@@ -144,6 +148,7 @@ const bollaTestata = z.object({
   data_consegna: z.string().nullable().optional(),
   note: z.string().max(2000).nullable().optional(),
   documento_id: nullableUuid,
+  is_reso: z.boolean().optional(),
 });
 
 export const listBolle = createServerFn({ method: "POST" })
@@ -215,6 +220,7 @@ export const saveBolla = createServerFn({ method: "POST" })
           data_consegna: data.bolla.data_consegna ?? null,
           note: data.bolla.note ?? null,
           documento_id: data.bolla.documento_id ?? null,
+          is_reso: data.bolla.is_reso ?? false,
         },
         _righe: data.righe.map((r) => ({
           materiale_id: r.materiale_id ?? null,
@@ -226,6 +232,7 @@ export const saveBolla = createServerFn({ method: "POST" })
           sconto_pct: r.sconto_pct ?? 0,
           iva_pct: r.iva_pct ?? null,
           note: r.note ?? null,
+          tipo_riga: r.tipo_riga ?? "normale",
         })),
       });
       if (error) throw error;

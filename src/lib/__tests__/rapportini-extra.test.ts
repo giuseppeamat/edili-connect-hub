@@ -40,6 +40,51 @@ describe("bolle — calcoli", () => {
     expect(t.totale).toBe(134.4);
     expect(t.righe).toBe(2);
   });
+
+  it("calcola righe di reso in negativo mantenendo quantità e prezzo positivi", () => {
+    expect(totaleRiga(riga({ quantita: 2, prezzo_unitario: 10, tipo_riga: "reso" }))).toBe(-20);
+    expect(totaleRiga(riga({ quantita: 2, prezzo_unitario: 10, sconto_pct: 10, tipo_riga: "reso" }))).toBe(-18);
+  });
+
+  it("calcola totale bolla con righe miste normali e reso (anche a somma zero)", () => {
+    const miste = totaliBolla([
+      riga({ quantita: 10, prezzo_unitario: 10, iva_pct: 22, tipo_riga: "normale" }), // +100, IVA +22
+      riga({ quantita: 2, prezzo_unitario: 15, iva_pct: 22, tipo_riga: "reso" }), // -30, IVA -6.60
+    ]);
+    expect(miste.imponibile).toBe(70);
+    expect(miste.iva).toBe(15.4);
+    expect(miste.totale).toBe(85.4);
+    expect(miste.righe).toBe(2);
+
+    const pareggio = totaliBolla([
+      riga({ quantita: 5, prezzo_unitario: 20, iva_pct: 22 }),
+      riga({ quantita: 5, prezzo_unitario: 20, iva_pct: 22, tipo_riga: "reso" }),
+    ]);
+    expect(pareggio.imponibile).toBe(0);
+    expect(pareggio.iva).toBe(0);
+    expect(pareggio.totale).toBe(0);
+  });
+
+  it("bolla intera di reso (DDT di reso) rende negative tutte le righe", () => {
+    const t = totaliBolla(
+      [
+        riga({ quantita: 5, prezzo_unitario: 20, iva_pct: 22 }),
+        riga({ quantita: 1, prezzo_unitario: 50, iva_pct: 10, tipo_riga: "normale" }),
+      ],
+      true,
+    );
+    expect(t.imponibile).toBe(-150);
+    expect(t.iva).toBe(-27);
+    expect(t.totale).toBe(-177);
+    expect(t.righe).toBe(2);
+  });
+
+  it("righe esistenti senza tipo_riga restano normali", () => {
+    const t = totaliBolla([{ descrizione: "Sabbia", quantita: 3, prezzo_unitario: 12, iva_pct: 22 }]);
+    expect(t.imponibile).toBe(36);
+    expect(t.iva).toBe(7.92);
+    expect(t.totale).toBe(43.92);
+  });
 });
 
 describe("bolle — validazioni", () => {
@@ -47,6 +92,10 @@ describe("bolle — validazioni", () => {
     expect(validaRigheBolla([])).toBeTruthy();
     expect(validaRigheBolla([riga({ descrizione: "" })])).toBeTruthy();
     expect(validaRigheBolla([riga({ quantita: 0 })])).toBeTruthy();
+    expect(validaRigheBolla([riga({ prezzo_unitario: -5, tipo_riga: "reso" })])).toBeTruthy();
+    expect(validaRigheBolla([riga({ quantita: -1, tipo_riga: "reso" })])).toBeTruthy();
+    expect(validaRigheBolla([riga({ tipo_riga: "altro" as any })])).toBeTruthy();
+    expect(validaRigheBolla([riga({ tipo_riga: "reso" })])).toBeNull();
     expect(validaRigheBolla([riga()])).toBeNull();
   });
 
@@ -86,6 +135,15 @@ describe("riepilogo costi giornata", () => {
       subappalti: [{ importo_congelato: 200 }, { importo_congelato: 999, annullato_at: "2026-01-01" }],
     });
     expect(r).toEqual({ manodopera: 100, materiali: 50, subappalti: 200, totale: 350 });
+  });
+
+  it("riduce il costo materiali quando sono presenti bolle di reso", () => {
+    const r = riepilogoCosti({
+      manodopera: 100,
+      bolle: [{ imponibile: 200 }, { imponibile: -60 }],
+      subappalti: [{ importo_congelato: 50 }],
+    });
+    expect(r).toEqual({ manodopera: 100, materiali: 140, subappalti: 50, totale: 290 });
   });
 
   it("non conta due volte in assenza di dati", () => {

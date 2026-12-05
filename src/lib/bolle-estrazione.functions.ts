@@ -84,7 +84,11 @@ export const estraiDatiBolla = createServerFn({ method: "POST" })
         fornitori,
       );
       const righe_match = estratto.righe.map((r) => matchMateriale(r, (matRes.data ?? []) as any[]));
-      const totali = verificaTotali(estratto.righe, estratto.totale_imponibile);
+      const totali = verificaTotali(
+        estratto.righe,
+        estratto.totale_imponibile,
+        Boolean(estratto.is_reso),
+      );
 
       let duplicati: EsitoEstrazione["duplicati"] = [];
       if (match.fornitore_id && estratto.numero_bolla.value && estratto.data_bolla.value) {

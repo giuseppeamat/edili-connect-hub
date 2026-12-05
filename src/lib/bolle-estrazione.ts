@@ -20,6 +20,7 @@ export type RigaEstratta = {
   sconto_pct: number | null;
   iva_pct: number | null;
   totale_riga: number | null;
+  tipo_riga?: "normale" | "reso";
   confidence: number;
 };
 
@@ -34,6 +35,7 @@ export type BollaEstratta = {
   riferimento_commessa: CampoEstratto;
   riferimento_cantiere: CampoEstratto;
   note: CampoEstratto;
+  is_reso?: boolean;
   totale_imponibile: number | null;
   totale_iva: number | null;
   totale_documento: number | null;
@@ -214,41 +216,77 @@ export function matchMateriale(
 export const TOLLERANZA_RIGA = 0.02;
 export const TOLLERANZA_DOCUMENTO = 0.05; // 5% per trasporto/accessori/arrotondamenti
 
-export function totaleRigaAtteso(r: {
-  quantita?: number | null;
-  prezzo_unitario?: number | null;
-  sconto_pct?: number | null;
-}): number | null {
+export function totaleRigaAtteso(
+  r: {
+    quantita?: number | null;
+    prezzo_unitario?: number | null;
+    sconto_pct?: number | null;
+    tipo_riga?: "normale" | "reso" | string | null;
+  },
+  bollaReso = false,
+): number | null {
   if (r.quantita == null || r.prezzo_unitario == null) return null;
-  const lordo = r.quantita * r.prezzo_unitario;
-  return lordo * (1 - (r.sconto_pct ?? 0) / 100);
+  const lordo = Math.abs(r.quantita) * Math.abs(r.prezzo_unitario);
+  const netto = lordo * (1 - (r.sconto_pct ?? 0) / 100);
+  const isReso = bollaReso || r.tipo_riga === "reso";
+  if (netto === 0) return 0;
+  return isReso ? -netto : netto;
 }
 
-export function rigaCoerente(r: {
-  quantita?: number | null;
-  prezzo_unitario?: number | null;
-  sconto_pct?: number | null;
-  totale_riga?: number | null;
-}): boolean {
-  const atteso = totaleRigaAtteso(r);
+export function rigaCoerente(
+  r: {
+    quantita?: number | null;
+    prezzo_unitario?: number | null;
+    sconto_pct?: number | null;
+    totale_riga?: number | null;
+    tipo_riga?: "normale" | "reso" | string | null;
+  },
+  bollaReso = false,
+): boolean {
+  const atteso = totaleRigaAtteso(r, bollaReso);
   if (atteso == null || r.totale_riga == null) return true; // dato mancante: non è un errore
-  return Math.abs(atteso - r.totale_riga) <= Math.max(TOLLERANZA_RIGA, Math.abs(atteso) * 0.01);
+  const isReso = bollaReso || r.tipo_riga === "reso";
+  const effTotale = isReso && r.totale_riga > 0 ? -r.totale_riga : r.totale_riga;
+  return Math.abs(atteso - effTotale) <= Math.max(TOLLERANZA_RIGA, Math.abs(atteso) * 0.01);
 }
 
 export const MSG_TOTALI_DA_VERIFICARE = "Totali da verificare";
 
 /** Confronto somma righe / totale documento: avviso, mai blocco. */
 export function verificaTotali(
-  righe: Array<{ quantita?: number | null; prezzo_unitario?: number | null; sconto_pct?: number | null; totale_riga?: number | null }>,
+  righe: Array<{
+    quantita?: number | null;
+    prezzo_unitario?: number | null;
+    sconto_pct?: number | null;
+    totale_riga?: number | null;
+    tipo_riga?: "normale" | "reso" | string | null;
+  }>,
   totaleImponibile: number | null | undefined,
+  bollaReso = false,
 ): { ok: boolean; sommaRighe: number; avviso: string | null } {
-  const somma = righe.reduce((acc, r) => acc + (r.totale_riga ?? totaleRigaAtteso(r) ?? 0), 0);
-  if (totaleImponibile == null || totaleImponibile === 0) {
-    return { ok: true, sommaRighe: somma, avviso: null };
+  const somma = righe.reduce((acc, r) => {
+    const isReso = bollaReso || r.tipo_riga === "reso";
+    if (r.totale_riga != null) {
+      const val = isReso ? -Math.abs(r.totale_riga) : r.totale_riga;
+      return acc + val;
+    }
+    return acc + (totaleRigaAtteso(r, bollaReso) ?? 0);
+  }, 0);
+  const sommaNorm = Object.is(somma, -0) ? 0 : somma;
+  if (totaleImponibile == null) {
+    return { ok: true, sommaRighe: sommaNorm, avviso: null };
   }
-  const diff = Math.abs(somma - totaleImponibile);
-  const ok = diff <= Math.max(0.05, Math.abs(totaleImponibile) * TOLLERANZA_DOCUMENTO);
-  return { ok, sommaRighe: somma, avviso: ok ? null : MSG_TOTALI_DA_VERIFICARE };
+  if (totaleImponibile === 0 && Math.abs(sommaNorm) <= 0.05) {
+    return { ok: true, sommaRighe: sommaNorm, avviso: null };
+  }
+  if (totaleImponibile === 0 && !bollaReso && !righe.some((r) => r.tipo_riga === "reso")) {
+    return { ok: true, sommaRighe: sommaNorm, avviso: null };
+  }
+  // Su un DDT di reso cartaceo l'imponibile può essere stampato sia positivo che negativo
+  const attesoDoc = bollaReso && totaleImponibile > 0 ? -totaleImponibile : totaleImponibile;
+  const diff = Math.abs(sommaNorm - attesoDoc);
+  const ok = diff <= Math.max(0.05, Math.abs(attesoDoc) * TOLLERANZA_DOCUMENTO);
+  return { ok, sommaRighe: sommaNorm, avviso: ok ? null : MSG_TOTALI_DA_VERIFICARE };
 }
 
 /* ── Qualità estrazione ──────────────────────────────────────────────────── */

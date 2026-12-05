@@ -252,8 +252,13 @@ function BollePage() {
                         {b.documento_id && <FileText className="h-4 w-4 text-muted-foreground" />}
                         {b.numero_bolla}
                       </div>
-                      <div className="mt-1">
+                      <div className="mt-1 flex flex-wrap gap-1">
                         <Badge variant={coll.variant}>{coll.label}</Badge>
+                        {b.is_reso ? (
+                          <Badge variant="destructive">DDT di reso</Badge>
+                        ) : b.ha_resi ? (
+                          <Badge variant="destructive">Con resi</Badge>
+                        ) : null}
                       </div>
                     </TableCell>
                     <TableCell>{dateIt(b.data_bolla)}</TableCell>
@@ -271,7 +276,9 @@ function BollePage() {
                       <Badge variant={st.variant}>{st.label}</Badge>
                     </TableCell>
                     {canSeeEcon && (
-                      <TableCell className="text-right">
+                      <TableCell
+                        className={`text-right ${b.imponibile != null && Number(b.imponibile) < 0 ? "text-destructive font-medium" : ""}`}
+                      >
                         {b.imponibile != null ? eur(b.imponibile) : "—"}
                       </TableCell>
                     )}
