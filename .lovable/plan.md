@@ -6,12 +6,16 @@ Verificato sul database: `preventivo_categorie` (macrovoci) e `preventivo_voci` 
 
 ## BLOCCO 1 — Controllo di gestione per lavorazione
 
-### A. Catalogo voci e import computo — complessità ALTA (import), MEDIA (catalogo)
-- Esiste: macrovoci/sottovoci solo dentro il singolo preventivo; `preventivo_templates` (da verificare se riusabile come base).
-- Aggiungere: tabelle `catalogo_macrovoci` e `catalogo_sottovoci` per organizzazione (codice, descrizione, unità, prezzo/costo di riferimento, ore/unità di riferimento), con seed delle 6 macrovoci standard; pagina "Catalogo lavorazioni"; nel preventivo "Aggiungi da catalogo". Ogni macrovoce/sottovoce del preventivo conserva un `catalogo_*_id` facoltativo: è la chiave che rende possibile il confronto tra cantieri (punto E).
-- Import computo, prima versione realistica: **Excel/CSV con mappatura colonne** (codice, descrizione, U.M., quantità, prezzo, macrovoce), anteprima, salvataggio della mappatura per riuso. Gli export ACCA/Primus si esportano già in Excel, quindi coperti da qui.
-- Seconda versione: **PDF con AI** (stesso schema delle bolle: estrazione → schermata verifica → conferma). Terza (opzionale): formato nativo ACCA XPWE/XML, solo se il cliente fornisce file reali.
-- Rischi: nessuno sui dati esistenti (solo colonne nuove nullable).
+### A. Catalogo voci e import computo — complessità ALTA
+- Esiste: macrovoci/sottovoci solo dentro il singolo preventivo; nessun catalogo.
+- Aggiungere: `catalogo_macrovoci` e `catalogo_sottovoci` per organizzazione (codice, descrizione, U.M., prezzo/costo di riferimento, ore/unità di riferimento, sinonimi per la mappatura). Pagina "Catalogo lavorazioni"; nel preventivo "Aggiungi da catalogo". Macrovoci e sottovoci del preventivo conservano un `catalogo_*_id` facoltativo (chiave per il confronto tra cantieri, punto E).
+- Seed macrovoci (da PriMus + Excel + richiesta cliente): Accantieramento; Demolizioni; Scavi, rinterri, drenaggi e vespai; Opere strutturali in c.a. e acciaio; Opere murarie; Intonaci; Tinteggi e verniciature; Pavimenti e rivestimenti; Pacchetti pavimenti (sottofondi, massetti, isolanti); Soglie e bancali; Coibentazione; Opere in cartongesso; Finitura copertura; Impermeabilizzazioni; Lattonerie; Porte interne; Infissi esterni; Opere da fabbro; Fognature e utenze; Assistenza muraria agli impianti; Impianto elettrico; Impianto idraulico/termico; Sistemazioni esterne; Scala condominiale.
+- Import computo, prima versione con **entrambi i formati**:
+  - **Excel/CSV** (struttura del file del cliente): intestazione colonne trovata automaticamente (COD., DESCRIZIONE, MISURE, U.M., QUANTITA', PREZZO, IMPORTO); righe "FASE NN - NOME" = macrovoce; righe con codice (001, 014bis…) = sottovoce; righe senza codice = misure parziali, ignorate (o accodate alla descrizione); righe "TOTALE…", vuote, titoli progetto/committente = ignorate. Mappatura colonne correggibile e salvabile.
+  - **PDF PriMus**: estrazione testo locale (come le bolle) + lettura AI con schema rigido; intestazioni "Nome (Cat N)" = macrovoce; blocco voce = Num.Ord. + codice tariffa + data + descrizione lunga; righe di misura (par.ug./lung./larg./H peso) ignorate; quantità presa da "SOMMANO <U.M.> <quantità>"; prezzi vuoti ammessi; "RIPORTO" e riepilogo categorie finale ignorati (il riepilogo serve solo come controllo di coerenza). Documento di riferimento: 35 pagine, quindi elaborazione a pagine con avanzamento.
+  - **Mappatura automatica** categoria/fase del computo → macrovoce del catalogo: prima per nome normalizzato e sinonimi, poi suggerimento AI (es. "PARETI E FINITURE VERTICALI" → Opere murarie / Intonaci / Tinteggi, scegliendo per singola voce quando la fase copre più macrovoci). Anteprima con macrovoce modificabile per riga, "Crea nuova macrovoce" se manca, confidenza per riga; nulla salvato prima della conferma.
+  - Destinazione: nuovo preventivo o preventivo esistente (aggiunta voci). Formato nativo ACCA XPWE rimandato.
+- Rischi: nessuno sui dati esistenti (solo colonne nuove nullable). Rischio tecnico: PDF lunghi e descrizioni spezzate su più righe — mitigato con test sui due file del cliente.
 
 ### B. Ore e costi previsti per sottovoce — complessità MEDIA
 - Esiste: `costo_unitario`/`costo_totale` unici per voce.
@@ -20,17 +24,16 @@ Verificato sul database: `preventivo_categorie` (macrovoci) e `preventivo_voci` 
 - Rischi: preventivi già convertiti non vengono toccati; i preventivi vecchi hanno dettagli vuoti (trattati come "costo non ripartito").
 
 ### C. Rapportino con ore per lavorazione — complessità ALTA
-- Aggiungere tabella `rapportini_personale_lavorazioni` (riga personale → sottovoce commessa, ore). Vincolo: somma ore lavorazioni = ore della persona (verificato all'invio, non in bozza).
-- La "sottovoce della commessa" = `commessa_budget_voci` di tipo ricavo/importata dal preventivo (o nuova tabella `commessa_lavorazioni` se più pulito: decisione nel blocco tecnico).
-- Contabilizzazione: `rapportini_costi` passa a una riga per persona × lavorazione (aggiunta colonna `lavorazione_id`), costo = ore × tariffa congelata della persona.
-- Mobile: scheda "Ripartisci ore" con griglia persone × lavorazioni, pulsanti rapidi "uguale per tutti" (es. 2h a tutti su una voce) e indicatore "ore residue da ripartire". Il capocantiere vede solo ore, mai costi (pattern `can_see_econ` già esistente).
-- Rapportini esistenti: restano validi senza ripartizione; nei report finiscono in "Non attribuito a lavorazione" della commessa. Nessuna migrazione dei costi già contabilizzati. Opzionale: ripartizione retroattiva manuale con storno/ricontabilizzazione.
-- Rischi: è il punto più delicato (contabilizzazione, storni, ricalcolo retroattivo già esistente da adeguare).
+- Modello **a righe**: in un rapportino si aggiungono righe "Persona – ore – Lavorazione"; la stessa persona può comparire su più righe con lavorazioni diverse. Le ore di una persona sono la **somma delle sue righe** (max 24 al giorno per persona, tetto squadra 240 come oggi). Niente più vincolo "somma lavorazioni = ore persona".
+- Dati: le righe diventano le righe di `rapportini_personale` (aggiunta `lavorazione_id` nullable, tolta l'unicità persona per rapportino se presente); il controllo 24h passa da "per riga" a "per persona sommata". Lavorazione = sottovoce della commessa (nuova `commessa_lavorazioni` generata dall'import del preventivo, consigliata).
+- Contabilizzazione: una riga di costo per riga del rapportino (ore × tariffa della persona alla data), attribuita alla lavorazione.
+- Mobile: lista di righe con pulsante grande "+ Aggiungi riga" (persona, ore a scatti di 30 min, lavorazione con ricerca); scorciatoia "Stesse ore a più persone": scegli attività e ore, spunta più persone, crea una riga per ciascuna; riepilogo ore per persona in fondo con avviso oltre 24h. Il capocantiere non vede costi né margini.
+- Rapportini esistenti: le righe attuali restano valide con lavorazione vuota → nei report "Non attribuito a lavorazione". Nessuna modifica ai costi già contabilizzati; attribuzione successiva possibile con la correzione del punto F.
 
 ### D. Preventivo vs consuntivo per sottovoce e macrovoce — complessità MEDIA-ALTA
 - Esiste: budget per voce con previsto/impegnato/sostenuto e KPI commessa.
 - Aggiungere: RPC `get_consuntivo_lavorazioni(commessa_id)` che per sottovoce/macrovoce restituisce ricavo, costo previsto, costo reale (manodopera da `rapportini_costi`, materiali da righe bolla, noli/subappalti da subappalti e bolle, poi fatture ricevute dal punto G), ore previste vs reali, margine e semaforo. Richiede che righe bolla e subappalti abbiano una sottovoce facoltativa.
-- Semaforo: verde margine ≥ 20%, giallo 0–20%, rosso < 0. Regola testata con Vitest.
+- Semaforo: verde margine ≥ 20%, giallo 0–20%, rosso < 0, con la **percentuale sempre visibile accanto al colore** (es. giallo 14,2%, rosso −3,5%), su sottovoce, macrovoce, commessa e report. Senza ricavo: grigio "n.d.". Regole testate con Vitest.
 - Nuova scheda "Lavorazioni" nel dettaglio commessa, aggiornata in tempo reale, solo per ruoli economici (gli altri vedono solo ore).
 
 ### E. Report su tutti i cantieri — complessità MEDIA
@@ -38,17 +41,20 @@ Verificato sul database: `preventivo_categorie` (macrovoci) e `preventivo_voci` 
 
 ## BLOCCO 2 — Rapportini
 
-### F. Modifica rapportino, data compresa — complessità MEDIA
-- Esiste: modifica solo in bozza/respinto; ricalcolo retroattivo costi con dry-run; storno per riga.
-- Proposta: azione "Correggi rapportino" anche su approvato/contabilizzato. Alla conferma: storno di tutte le righe di costo esistenti, salvataggio modifiche (data, ore, persone, lavorazioni), ricontabilizzazione con la **tariffa valida alla nuova data**; se manca la tariffa, la riga va in "tariffa mancante" come oggi. Anteprima prima/dopo del costo per i ruoli economici. Motivo obbligatorio e audit log.
-- Chi: proprietario, amministratore/amministrazione, responsabile commessa; capocantiere solo sui propri rapportini non ancora approvati. Bloccato se la commessa è chiusa/budget bloccato.
-- Rischi: cambio periodo di riferimento del costo (mese contabile diverso) — da segnalare nell'anteprima.
+### F. Correzione rapportini, data compresa — complessità MEDIA-ALTA
+- Caso reale: il titolare inserisce più giorni insieme e sbaglia data, persone, ore o lavorazioni; deve correggere **tutto anche dopo l'approvazione**.
+- Azione "Modifica" su rapportini in qualsiasi stato tranne annullato. Al salvataggio di un rapportino già contabilizzato: storno delle righe di costo esistenti e ricontabilizzazione automatica con la **tariffa valida alla nuova data** (tariffa mancante → stato "tariffa mancante" come oggi). Lo stato approvato resta.
+- Tracciamento: nuova tabella `rapportini_modifiche` (chi, quando, motivo facoltativo, valori prima/dopo per testata e righe). Nel dettaglio: "Modificato da Mario Rossi il 12/12 alle 18:30" e scheda "Storico modifiche" con il confronto prima/dopo. I costi nello storico sono visibili solo ai ruoli economici.
+- Motivo: facoltativo.
+- Chi: proprietario, amministratore/amministrazione, responsabile commessa: tutto, anche approvati. Capocantiere: crea rapportini anche con **data passata** e corregge i propri finché non approvati (da confermare se anche dopo).
+- Limiti: bloccato su commessa chiusa/annullata; anteprima dell'effetto sui costi per i ruoli economici, con avviso se cambia mese di competenza.
 
 ## BLOCCO 3 — Contabilità
 
-### G. Fatture emesse e ricevute — complessità ALTA
+### G. Fatture emesse e ricevute con scadenziario — complessità ALTA
 - Aggiungere `fatture` (direzione emessa/ricevuta, cliente o fornitore, numero, data, data competenza IVA, imponibile, IVA, totale, regime IVA, stato pagamento, commessa facoltativa, documento collegato) e `fatture_righe` (descrizione, imponibile, aliquota, natura IVA, sottovoce facoltativa).
 - Import: **XML FatturaPA** prima (formato strutturato, affidabile, contiene aliquote, natura N6.x reverse charge, split payment `EsigibilitaIVA=S`); PDF con AI dopo, riusando il flusso bolle.
+- **Scadenziario nella prima versione**: tabella `fatture_scadenze` (una o più rate per fattura: data scadenza, importo, data pagamento/incasso effettiva, importo pagato, note). Ricevute = pagamenti a fornitori, emesse = incassi da clienti. Il titolare segna a mano pagato/incassato con la data effettiva, la modifica o la annulla; la scadenza in fattura resta come riferimento. Elenco con evidenza "Scaduta" e "In scadenza" (7 giorni) e totali da pagare/incassare; integrazione nello Scadenziario esistente. Le scadenze si leggono anche dall'XML (DatiPagamento).
 - Le fatture ricevute collegate a commessa/sottovoce alimentano il costo reale in D, evitando doppi conteggi con bolle già collegate (collegamento fattura ↔ bolle).
 
 ### H. Liquidazione IVA mensile — complessità MEDIA
@@ -67,18 +73,20 @@ Verificato sul database: `preventivo_categorie` (macrovoci) e `preventivo_voci` 
 ## Ordine proposto (blocchi piccoli, uno alla volta)
 
 1. **I — Resi** (bug, isolato, rapido).
-2. **F — Modifica rapportino con data** (si appoggia su storno/ricontabilizzazione esistenti; serve prima di C).
-3. **A1 — Catalogo lavorazioni** + collegamento nel preventivo.
-4. **B — Ore e costi previsti per sottovoce** + import nel budget commessa.
-5. **C1 — Ripartizione ore per lavorazione** (modello dati + contabilizzazione).
-6. **C2 — Interfaccia mobile ripartizione** e verifica con capocantiere.
-7. **D — Scheda Lavorazioni con semaforo** (manodopera + bolle + subappalti).
-8. **E — Report tra cantieri**.
-9. **A2 — Import computo Excel/CSV**, poi **A3 — PDF con AI**.
-10. **G1 — Fatture manuali + import XML FatturaPA**, poi **G2 — PDF**; collegamento al costo reale in D.
-11. **H — Liquidazione IVA mensile**.
+2. **F1 — Correzione rapportini + storico modifiche + data passata per capocantiere** (senza lavorazioni).
+3. **A1 — Catalogo lavorazioni** con seed macrovoci + collegamento nel preventivo.
+4. **A2 — Import computo Excel/CSV**, verificato sul file del cliente.
+5. **A3 — Import computo PDF PriMus** + mappatura automatica macrovoci, verificato sul PDF del cliente.
+6. **B — Ore e costi previsti per sottovoce** + creazione lavorazioni commessa dal preventivo.
+7. **C1 — Righe persona/ore/lavorazione** (dati + contabilizzazione + 24h per persona).
+8. **C2 — Interfaccia mobile a righe** con scorciatoia multi-persona; **F2** estende la correzione alle lavorazioni.
+9. **D — Scheda Lavorazioni con semaforo e percentuale**.
+10. **E — Report tra cantieri**.
+11. **G1 — Fatture manuali + scadenziario pagamenti/incassi**.
+12. **G2 — Import XML FatturaPA**, poi **G3 — PDF**; collegamento al costo reale in D.
+13. **H — Liquidazione IVA mensile**.
 
-Ogni blocco chiude con: migrazione, test Vitest sulle regole (semaforo, somma ore, reso negativo, IVA reverse charge/split), prova dal vivo con utente proprietario e capocantiere, typecheck e build.
+Ogni blocco chiude con: migrazione, test Vitest sulle regole (semaforo, somma ore, reso negativo, IVA reverse charge/split), prova dal vivo con utente proprietario e capocantiere (import verificato sui due computi reali), typecheck e build.
 
 ## Dettagli tecnici
 - Tutte le nuove tabelle: `organization_id`, GRANT + RLS, trigger tenant, `updated_at` per optimistic locking, audit via `_log_audit`.
@@ -88,5 +96,5 @@ Ogni blocco chiude con: migrazione, test Vitest sulle regole (semaforo, somma or
 - Decisione da prendere al punto C: usare `commessa_budget_voci` come "sottovoce commessa" oppure nuova `commessa_lavorazioni` (consigliata: separa ricavo/struttura dai costi).
 
 ## Domande aperte
-- Il cliente ha file reali di computo (Excel/PDF/ACCA) da usare come esempio?
-- Per le fatture serve anche lo scadenziario pagamenti/incassi già nella prima versione?
+- Il capocantiere può correggere anche rapportini già approvati, o solo prima dell'approvazione?
+- Nell'import Excel le righe di misura senza codice vanno ignorate o accodate alla descrizione della voce?
