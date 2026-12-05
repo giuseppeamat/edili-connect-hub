@@ -3,9 +3,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertTriangle, ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Plus, Sparkles } from "lucide-react";
 import { normalizeCatalogoText, type CatalogoMacrovoce } from "@/lib/catalogo";
-import type { ComputoParsedFase, ComputoParsedVoce, ComputoVoceIssue } from "@/lib/computo-parser";
+import type {
+  ComputoConfidence,
+  ComputoParsedFase,
+  ComputoParsedVoce,
+  ComputoVoceIssue,
+} from "@/lib/computo-parser";
 import { eur } from "@/lib/format";
 
 const ISSUE_LABELS: Record<ComputoVoceIssue, { label: string; severity: "error" | "warn" }> = {
@@ -14,6 +19,24 @@ const ISSUE_LABELS: Record<ComputoVoceIssue, { label: string; severity: "error" 
   quantita_mancante: { label: "Q.tà mancante", severity: "warn" },
   prezzo_mancante: { label: "Prezzo vuoto", severity: "warn" },
   um_mancante: { label: "U.M. mancante", severity: "warn" },
+  ai_da_verificare: { label: "AI da verificare", severity: "error" },
+};
+
+export function voceNeedsReview(v: ComputoParsedVoce): boolean {
+  if (v.confidence === "media" || v.confidence === "bassa") return true;
+  return v.issues.some(
+    (i) =>
+      i === "quantita_non_numerica" ||
+      i === "prezzo_non_numerico" ||
+      i === "quantita_mancante" ||
+      i === "um_mancante" ||
+      i === "ai_da_verificare",
+  );
+}
+
+export type FaseAiSuggestion = {
+  macrovoceId: string;
+  motivazione: string | null;
 };
 
 type Props = {
@@ -23,6 +46,8 @@ type Props = {
   voceMacroOverrides: Record<string, string | null>;
   excludedKeys: Set<string>;
   rememberPhaseMap: Record<number, boolean>;
+  onlyNeedsReview?: boolean;
+  aiSuggestions?: Record<number, FaseAiSuggestion>;
   onFaseMacroChange: (faseIndex: number, macroId: string | null) => void;
   onVoceMacroChange: (voceKey: string, macroId: string | null | undefined) => void;
   onToggleVoce: (voceKey: string) => void;
@@ -39,6 +64,8 @@ export function ComputoPreviewTree({
   voceMacroOverrides,
   excludedKeys,
   rememberPhaseMap,
+  onlyNeedsReview = false,
+  aiSuggestions = {},
   onFaseMacroChange,
   onVoceMacroChange,
   onToggleVoce,
@@ -77,10 +104,19 @@ export function ComputoPreviewTree({
   return (
     <div className="space-y-3">
       {fasi.map((fase) => {
+        const visibleVoci = onlyNeedsReview
+          ? fase.voci.filter(voceNeedsReview)
+          : fase.voci;
+        if (onlyNeedsReview && visibleVoci.length === 0) return null;
+
         const collapsed = !!collapsedFasi[fase.index];
         const includedCount = fase.voci.filter((v) => !excludedKeys.has(v.key)).length;
         const allIncluded = includedCount === fase.voci.length && fase.voci.length > 0;
         const assignedMacroId = faseMacroMap[fase.index] ?? null;
+        const suggestion = !assignedMacroId ? aiSuggestions[fase.index] : undefined;
+        const suggestedMacro = suggestion
+          ? activeMacrovoci.find((m) => m.id === suggestion.macrovoceId) ?? null
+          : null;
         const showRemember = canRememberAssociation(fase, assignedMacroId);
         const includedTotal = fase.voci
           .filter((v) => !excludedKeys.has(v.key))
@@ -146,6 +182,25 @@ export function ComputoPreviewTree({
                   </Badge>
                 )}
 
+                {suggestedMacro && (
+                  <div className="flex items-center gap-1.5 rounded border border-primary/30 bg-primary/5 px-2 py-0.5 text-xs">
+                    <Sparkles className="h-3 w-3 text-primary shrink-0" />
+                    <span>
+                      Suggerito: <strong>{suggestedMacro.descrizione}</strong>
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      className="h-5 px-1.5 text-[11px]"
+                      onClick={() => onFaseMacroChange(fase.index, suggestedMacro.id)}
+                    >
+                      <Check className="h-3 w-3 mr-0.5" />
+                      Conferma
+                    </Button>
+                  </div>
+                )}
+
                 <Button
                   type="button"
                   size="sm"
@@ -205,7 +260,7 @@ export function ComputoPreviewTree({
 
             {!collapsed && (
               <div className="divide-y">
-                {fase.voci.map((voce) => (
+                {visibleVoci.map((voce) => (
                   <VocePreviewItem
                     key={voce.key}
                     voce={voce}
@@ -233,6 +288,11 @@ export function ComputoPreviewTree({
           </div>
         );
       })}
+      {onlyNeedsReview && fasi.every((f) => f.voci.filter(voceNeedsReview).length === 0) && (
+        <div className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+          Nessuna voce richiede verifiche particolari.
+        </div>
+      )}
     </div>
   );
 }
@@ -285,6 +345,12 @@ function VocePreviewItem({
                   {voce.codice}
                 </Badge>
               )}
+              {voce.pageNumber != null && (
+                <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-normal">
+                  pag. {voce.pageNumber}
+                </Badge>
+              )}
+              <ConfidenceBadge confidence={voce.confidence} source={voce.source} />
               <span className="font-medium text-foreground">{voce.titoloBreve}</span>
               {voce.issues.map((issue) => {
                 const meta = ISSUE_LABELS[issue];
@@ -392,5 +458,28 @@ function VocePreviewItem({
         </div>
       )}
     </div>
+  );
+}
+
+function ConfidenceBadge({ confidence, source }: { confidence?: ComputoConfidence; source?: "parser" | "ai" }) {
+  if (!confidence) return null;
+  if (confidence === "alta") {
+    return (
+      <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-success border-success/40">
+        Alta
+      </Badge>
+    );
+  }
+  if (confidence === "media") {
+    return (
+      <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-warning/20 text-warning-foreground border-warning/50">
+        Media{source === "ai" ? " (AI)" : ""}
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+      Bassa{source === "ai" ? " (AI)" : ""}
+    </Badge>
   );
 }

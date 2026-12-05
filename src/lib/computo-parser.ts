@@ -27,7 +27,10 @@ export type ComputoVoceIssue =
   | "quantita_mancante"
   | "prezzo_mancante"
   | "prezzo_non_numerico"
-  | "um_mancante";
+  | "um_mancante"
+  | "ai_da_verificare";
+
+export type ComputoConfidence = "alta" | "media" | "bassa";
 
 export type ComputoParsedVoce = {
   key: string;
@@ -47,6 +50,10 @@ export type ComputoParsedVoce = {
   importoCalcolato: number;
   dettagli: ComputoDettaglioRow[];
   issues: ComputoVoceIssue[];
+  confidence?: ComputoConfidence;
+  source?: "parser" | "ai";
+  pageNumber?: number | null;
+  numOrd?: number | null;
 };
 
 export type ComputoParsedFase = {
@@ -59,6 +66,32 @@ export type ComputoParsedFase = {
   totaleCalcolato: number;
   totaleFile: number | null;
   totaleCoerente: boolean;
+  catNumber?: number | null;
+  coerenzaNota?: string | null;
+};
+
+export type ComputoCoerenzaCategoria = {
+  catNumber: number;
+  titolo: string;
+  vociLette: number;
+  totaleCalcolato: number;
+  totaleRiepilogo: number | null;
+  inCorpo: boolean;
+  inRiepilogo: boolean;
+  coerente: boolean;
+  nota: string | null;
+};
+
+export type ComputoCoerenzaRiepilogo = {
+  categorieNelRiepilogo: number;
+  categorieNelCorpo: number;
+  vociTotaliLette: number;
+  sommanoRilevati: number;
+  numOrdMancanti: number[];
+  totaleCalcolato: number;
+  totaleRiepilogo: number | null;
+  categorie: ComputoCoerenzaCategoria[];
+  avvisi: string[];
 };
 
 export type ComputoMetadata = {
@@ -78,6 +111,9 @@ export type ComputoParseResult = {
   totaleFileCoerente: boolean;
   righeIgnorate: number;
   warnings: string[];
+  sourceFormat?: "excel_csv" | "pdf_primus";
+  totalPages?: number;
+  coerenzaRiepilogo?: ComputoCoerenzaRiepilogo;
 };
 
 export type ParsedItalianNumber = {
@@ -158,7 +194,8 @@ export function parseItalianNumber(raw: string | number | null | undefined): Par
   }
   if (!noCurr) return { value: null, invalid: false, isAccountingZero: false };
 
-  const compact = noCurr.replace(/\s+/g, "");
+  // Rimuove spazi e separatori migliaia tipici di PriMus (accento acuto ´ o apostrofo ')
+  const compact = noCurr.replace(/[\s´'’]+/g, "");
   let normalized = compact;
 
   const hasComma = compact.includes(",");

@@ -2,11 +2,21 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, FileSpreadsheet, Upload } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  FileSpreadsheet,
+  Sparkles,
+  Upload,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
@@ -26,6 +36,18 @@ import {
   type ComputoParsedFase,
 } from "@/lib/computo-parser";
 import {
+  mergeAiExtractedItems,
+  parsePrimusPdfPages,
+  PRIMUS_MAX_BYTES,
+  type AiExtractedPrimusItem,
+  type PrimusParseOutput,
+} from "@/lib/computo-primus-parser";
+import {
+  extractComputoPdfPages,
+  parseComputoPdfAiBlock,
+  suggestComputoMacrovociAi,
+} from "@/lib/computo-pdf.functions";
+import {
   catalogoKeys,
   getCatalogoLavorazioni,
   saveCatalogoMacrovoce,
@@ -42,7 +64,21 @@ import {
 import { normalizeCatalogoText } from "@/lib/catalogo";
 import { eur } from "@/lib/format";
 import { ComputoColumnMappingBar } from "@/components/preventivi/computo-column-mapping-bar";
-import { ComputoPreviewTree } from "@/components/preventivi/computo-preview-tree";
+import {
+  ComputoPreviewTree,
+  voceNeedsReview,
+  type FaseAiSuggestion,
+} from "@/components/preventivi/computo-preview-tree";
+
+async function fileToBase64(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
 
 type ClienteLite = { id: string; denominazione: string | null; ragione_sociale: string | null };
 
@@ -63,6 +99,7 @@ type Props =
 export function ImportaComputoDialog(props: Props) {
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const cancelledRef = useRef(false);
   const [open, setOpen] = useState(false);
 
   // File & sheet state
@@ -73,6 +110,11 @@ export function ImportaComputoDialog(props: Props) {
   const [customMapping, setCustomMapping] = useState<ComputoColumnMapping | undefined>(undefined);
   const [selectedProfiloId, setSelectedProfiloId] = useState<string | null>(null);
   const [parsingFile, setParsingFile] = useState(false);
+  const [pdfOutput, setPdfOutput] = useState<PrimusParseOutput | null>(null);
+  const [pdfProgress, setPdfProgress] = useState<{ label: string; pct: number } | null>(null);
+  const [showCoerenzaDetails, setShowCoerenzaDetails] = useState(false);
+  const [onlyNeedsReview, setOnlyNeedsReview] = useState(false);
+  const [aiSuggestions, setAiSuggestions] = useState<Record<number, FaseAiSuggestion>>({});
 
   // Nuovo preventivo header fields (mode === "new")
   const [oggetto, setOggetto] = useState("");
@@ -93,6 +135,9 @@ export function ImportaComputoDialog(props: Props) {
   const saveProfiloFn = useServerFn(saveComputoImportProfilo);
   const deleteProfiloFn = useServerFn(deleteComputoImportProfilo);
   const importFn = useServerFn(importComputoExcelPreventivo);
+  const extractPdfPagesFn = useServerFn(extractComputoPdfPages);
+  const parsePdfAiBlockFn = useServerFn(parseComputoPdfAiBlock);
+  const suggestMacrovociAiFn = useServerFn(suggestComputoMacrovociAi);
 
   const { data: catalogo } = useQuery({
     queryKey: catalogoKeys.list(false),
@@ -109,12 +154,13 @@ export function ImportaComputoDialog(props: Props) {
   const currentRows = sheets[sheetIndex]?.rows ?? [];
 
   const parsed = useMemo(() => {
+    if (pdfOutput) return pdfOutput.result;
     if (currentRows.length === 0) return null;
     return parseComputoMatrix(currentRows, {
       ...(headerRowIndex !== undefined ? { headerRowIndex } : {}),
       ...(customMapping ? { mapping: customMapping } : {}),
     });
-  }, [currentRows, headerRowIndex, customMapping]);
+  }, [pdfOutput, currentRows, headerRowIndex, customMapping]);
 
   // Auto-match macrovoci catalogo al cambio del risultato parsificato o del catalogo
   useEffect(() => {
@@ -129,6 +175,7 @@ export function ImportaComputoDialog(props: Props) {
     setVoceMacroOverrides({});
     setExcludedKeys(new Set());
     setRememberPhaseMap({});
+    setAiSuggestions({});
   }, [parsed, catalogo?.macrovoci]);
 
   // Precompila oggetto / suggerisce cliente dai metadati letti dal file (solo in modalità nuovo preventivo)
@@ -150,12 +197,18 @@ export function ImportaComputoDialog(props: Props) {
   }, [parsed, props, oggetto, clienteId]);
 
   const resetState = () => {
+    cancelledRef.current = true;
     setFileName("");
     setSheets([]);
     setSheetIndex(0);
     setHeaderRowIndex(undefined);
     setCustomMapping(undefined);
     setSelectedProfiloId(null);
+    setPdfOutput(null);
+    setPdfProgress(null);
+    setShowCoerenzaDetails(false);
+    setOnlyNeedsReview(false);
+    setAiSuggestions({});
     setOggetto("");
     setTitolo("");
     setClienteId("");
@@ -170,8 +223,86 @@ export function ImportaComputoDialog(props: Props) {
 
   const handleFileChange = async (file: File | undefined) => {
     if (!file) return;
+    cancelledRef.current = false;
     setParsingFile(true);
+    setPdfOutput(null);
+    setPdfProgress(null);
+    setOnlyNeedsReview(false);
+    setAiSuggestions({});
     try {
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith(".pdf") || file.type === "application/pdf") {
+        if (file.size === 0) throw new Error("Il file PDF selezionato è vuoto.");
+        if (file.size > PRIMUS_MAX_BYTES) {
+          throw new Error("File PDF troppo grande: dimensione massima consentita 15 MB.");
+        }
+        setFileName(file.name);
+        setSheets([]);
+        setPdfProgress({ label: "Estrazione testo dalle pagine PDF…", pct: 20 });
+
+        const b64 = await fileToBase64(file);
+        if (cancelledRef.current) return;
+
+        const extracted = await extractPdfPagesFn({
+          data: { file_base64: b64, file_name: file.name },
+        });
+        if (cancelledRef.current) return;
+
+        setPdfProgress({
+          label: `Analisi struttura PriMus su ${extracted.totalPages} pagine…`,
+          pct: 55,
+        });
+        let out = parsePrimusPdfPages(extracted.pages);
+        if (cancelledRef.current) return;
+
+        if (out.isScanned) {
+          setPdfOutput(out);
+          setPdfProgress(null);
+          toast.error("PDF scansionato senza testo selezionabile: usa un PDF esportato da PriMus o un Excel/CSV.");
+          return;
+        }
+
+        // Fallback AI SOLO per blocchi ambigui non letti dal parser deterministico
+        if (out.ambiguousBlocks.length > 0) {
+          const aiItems: AiExtractedPrimusItem[] = [];
+          for (let i = 0; i < out.ambiguousBlocks.length; i++) {
+            if (cancelledRef.current) {
+              toast.info("Elaborazione AI annullata: mostrati i risultati già letti.");
+              break;
+            }
+            const blk = out.ambiguousBlocks[i]!;
+            const pct = 55 + Math.round(((i + 1) / out.ambiguousBlocks.length) * 40);
+            setPdfProgress({
+              label: `Fallback AI blocco ${i + 1}/${out.ambiguousBlocks.length} (pag. ${blk.pageStart}–${blk.pageEnd})…`,
+              pct,
+            });
+            try {
+              const res = await parsePdfAiBlockFn({
+                data: {
+                  block_text: blk.text,
+                  page_start: blk.pageStart,
+                  page_end: blk.pageEnd,
+                  current_category: blk.currentCategory,
+                },
+              });
+              if (cancelledRef.current) break;
+              aiItems.push(...res.items);
+            } catch (blockErr: any) {
+              toast.warning(
+                `Blocco pag. ${blk.pageStart}–${blk.pageEnd}: ${blockErr?.message ?? "analisi AI non riuscita"}`,
+              );
+            }
+          }
+          if (aiItems.length > 0) {
+            out = mergeAiExtractedItems(out, aiItems);
+          }
+        }
+
+        setPdfOutput(out);
+        setPdfProgress(null);
+        return;
+      }
+
       const loaded = await readSpreadsheetFile(file);
       setFileName(file.name);
       setSheets(loaded.sheets);
@@ -194,8 +325,42 @@ export function ImportaComputoDialog(props: Props) {
       toast.error(e?.message ?? "Impossibile leggere il file selezionato");
     } finally {
       setParsingFile(false);
+      setPdfProgress(null);
     }
   };
+
+  const unmatchedFasi = useMemo(() => {
+    if (!parsed) return [];
+    return parsed.fasi.filter((f) => !(faseMacroMap[f.index] ?? null));
+  }, [parsed, faseMacroMap]);
+
+  const suggestAiMut = useMutation({
+    mutationFn: async () => {
+      const activeMacros = (catalogo?.macrovoci ?? [])
+        .filter((m) => !m.archived_at)
+        .map((m) => ({ id: m.id, descrizione: m.descrizione }));
+      if (unmatchedFasi.length === 0 || activeMacros.length === 0) return { suggestions: [] };
+      return suggestMacrovociAiFn({
+        data: {
+          unmatched: unmatchedFasi.map((f) => ({ fase_index: f.index, titolo: f.titoloPulito })),
+          macrovoci: activeMacros,
+        },
+      });
+    },
+    onSuccess: (res) => {
+      const next: Record<number, FaseAiSuggestion> = {};
+      for (const s of res.suggestions) {
+        next[s.fase_index] = { macrovoceId: s.macrovoce_id, motivazione: s.motivazione };
+      }
+      setAiSuggestions(next);
+      if (res.suggestions.length > 0) {
+        toast.success(`Ricevuti ${res.suggestions.length} suggerimenti: conferma quelli corretti.`);
+      } else {
+        toast.info("Nessun suggerimento affine trovato nel catalogo.");
+      }
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Errore nei suggerimenti AI"),
+  });
 
   const saveProfiloMut = useMutation({
     mutationFn: ({ nome, isDefault }: { nome: string; isDefault: boolean }) => {
@@ -252,7 +417,18 @@ export function ImportaComputoDialog(props: Props) {
         v.issues.includes("quantita_mancante"),
     ).length;
     const phaseDiscrepancies = parsed ? parsed.fasi.filter((f) => !f.totaleCoerente).length : 0;
-    return { totalVoci, totalDettagli, totalImporto, blockingErrors, warnings, phaseDiscrepancies };
+    const reviewCount = parsed
+      ? parsed.fasi.flatMap((f) => f.voci).filter(voceNeedsReview).length
+      : 0;
+    return {
+      totalVoci,
+      totalDettagli,
+      totalImporto,
+      blockingErrors,
+      warnings,
+      phaseDiscrepancies,
+      reviewCount,
+    };
   }, [includedVoci, parsed]);
 
   const importMut = useMutation({
@@ -374,8 +550,8 @@ export function ImportaComputoDialog(props: Props) {
         <DialogHeader className="px-5 py-4 border-b shrink-0">
           <DialogTitle>
             {props.mode === "new"
-              ? "Importa computo Excel / CSV in un nuovo preventivo"
-              : "Importa computo Excel / CSV nel preventivo"}
+              ? "Importa computo (Excel / CSV / PDF PriMus) in un nuovo preventivo"
+              : "Importa computo (Excel / CSV / PDF PriMus) nel preventivo"}
           </DialogTitle>
         </DialogHeader>
 
@@ -386,18 +562,18 @@ export function ImportaComputoDialog(props: Props) {
               <div className="text-sm font-medium flex items-center gap-2">
                 <Upload className="h-4 w-4 text-muted-foreground shrink-0" />
                 <span className="truncate">
-                  {fileName || "Seleziona un file computo (.xlsx, .xls, .csv)"}
+                  {fileName || "Seleziona un file computo (.xlsx, .xls, .csv, .pdf)"}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                Il file viene letto nel browser: nulla viene salvato nel database fino a “Conferma import”.
+                Supporta Excel/CSV e PDF esportati da PriMus: nulla viene salvato nel database fino a “Conferma import”.
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <input
                 ref={fileRef}
                 type="file"
-                accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                accept=".xlsx,.xls,.csv,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
                 className="hidden"
                 onChange={(e) => void handleFileChange(e.target.files?.[0])}
               />
@@ -412,6 +588,30 @@ export function ImportaComputoDialog(props: Props) {
               </Button>
             </div>
           </div>
+
+          {/* Barra di avanzamento PDF / fallback AI con pulsante Annulla */}
+          {pdfProgress && (
+            <div className="rounded-lg border bg-card p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-medium">{pdfProgress.label}</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 px-2 text-xs"
+                  onClick={() => {
+                    cancelledRef.current = true;
+                    setPdfProgress(null);
+                    setParsingFile(false);
+                  }}
+                >
+                  <X className="h-3.5 w-3.5 mr-1" />
+                  Annulla
+                </Button>
+              </div>
+              <Progress value={pdfProgress.pct} className="h-2" />
+            </div>
+          )}
 
           {/* Dati nuovo preventivo (solo da lista preventivi) */}
           {props.mode === "new" && (
@@ -470,8 +670,9 @@ export function ImportaComputoDialog(props: Props) {
                 </div>
               )}
 
-              {/* Mappatura colonne e profili */}
-              <ComputoColumnMappingBar
+              {/* Mappatura colonne e profili (solo Excel/CSV) */}
+              {parsed.sourceFormat !== "pdf_primus" && (
+                <ComputoColumnMappingBar
                 sheets={sheets}
                 sheetIndex={sheetIndex}
                 onSheetChange={(idx) => {
@@ -503,14 +704,78 @@ export function ImportaComputoDialog(props: Props) {
                   await deleteProfiloMut.mutateAsync(id);
                 }}
                 savingProfilo={saveProfiloMut.isPending}
-              />
+                />
+              )}
+
+              {/* Controllo coerenza col riepilogo finale del PDF PriMus */}
+              {parsed.sourceFormat === "pdf_primus" && parsed.coerenzaRiepilogo && !pdfOutput?.isScanned && (
+                <div className="rounded-lg border bg-muted/20">
+                  <button
+                    type="button"
+                    onClick={() => setShowCoerenzaDetails((v) => !v)}
+                    className="w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium hover:bg-muted/40 transition-colors"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      {showCoerenzaDetails ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                      Controllo coerenza PriMus ({parsed.totalPages ?? 0} pagine)
+                      <Badge variant="secondary" className="text-[11px] font-normal">
+                        {parsed.coerenzaRiepilogo.categorieNelCorpo} categorie con voci /{" "}
+                        {parsed.coerenzaRiepilogo.categorieNelRiepilogo || parsed.coerenzaRiepilogo.categorieNelCorpo} nel riepilogo
+                      </Badge>
+                      <Badge variant="outline" className="text-[11px] font-normal">
+                        {pdfOutput?.parserVociCount ?? 0} parser · {pdfOutput?.aiVociCount ?? 0} AI
+                      </Badge>
+                    </span>
+                    {parsed.coerenzaRiepilogo.avvisi.length === 0 ? (
+                      <span className="flex items-center gap-1 text-success">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Coerente ({parsed.coerenzaRiepilogo.vociTotaliLette}/{parsed.coerenzaRiepilogo.sommanoRilevati} SOMMANO)
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1 text-destructive">
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        {parsed.coerenzaRiepilogo.avvisi.length} avvisi di coerenza
+                      </span>
+                    )}
+                  </button>
+
+                  {showCoerenzaDetails && (
+                    <div className="border-t px-3 py-2.5 space-y-2 text-xs">
+                      {parsed.coerenzaRiepilogo.categorie.map((c) => (
+                        <div
+                          key={`${c.catNumber}-${c.titolo}`}
+                          className="flex flex-wrap items-center justify-between gap-2 border-b last:border-b-0 pb-1 last:pb-0"
+                        >
+                          <span>
+                            <span className="font-mono text-muted-foreground mr-1.5">
+                              Cat {c.catNumber}
+                            </span>
+                            {c.titolo}
+                            {c.nota && (
+                              <span className="ml-2 text-muted-foreground">({c.nota})</span>
+                            )}
+                          </span>
+                          <span className="tabular-nums text-muted-foreground">
+                            {c.vociLette} voci
+                            {c.totaleRiepilogo !== null
+                              ? ` · calcolato ${eur(c.totaleCalcolato)} / riepilogo ${eur(c.totaleRiepilogo)}`
+                              : ""}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Riepilogo numeri e controllo totali */}
               <div className="rounded-lg border p-3 bg-card flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="secondary">{parsed.fasi.length} fasi</Badge>
                   <Badge variant="secondary">{stats.totalVoci} voci selezionate</Badge>
-                  <Badge variant="secondary">{stats.totalDettagli} righe dettaglio</Badge>
+                  {parsed.sourceFormat !== "pdf_primus" && (
+                    <Badge variant="secondary">{stats.totalDettagli} righe dettaglio</Badge>
+                  )}
                   {stats.warnings > 0 && (
                     <Badge variant="outline" className="bg-warning/20 text-warning-foreground border-warning/50">
                       {stats.warnings} con avvisi (prezzo/U.M. vuoti)
@@ -520,6 +785,29 @@ export function ImportaComputoDialog(props: Props) {
                     <Badge variant="destructive">
                       {stats.blockingErrors} con valori non numerici
                     </Badge>
+                  )}
+                  <label className="flex items-center gap-1.5 ml-1 text-muted-foreground cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={onlyNeedsReview}
+                      onChange={(e) => setOnlyNeedsReview(e.target.checked)}
+                    />
+                    Mostra solo da controllare ({stats.reviewCount})
+                  </label>
+                  {unmatchedFasi.length > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-6 text-[11px] px-2"
+                      disabled={suggestAiMut.isPending}
+                      onClick={() => suggestAiMut.mutate()}
+                    >
+                      <Sparkles className="h-3 w-3 mr-1" />
+                      {suggestAiMut.isPending
+                        ? "Suggerimenti…"
+                        : `Suggerisci con AI (${unmatchedFasi.length} da assegnare)`}
+                    </Button>
                   )}
                 </div>
 
@@ -558,7 +846,9 @@ export function ImportaComputoDialog(props: Props) {
 
               {parsed.fasi.length === 0 ? (
                 <div className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
-                  Nessuna voce riconosciuta con la mappatura corrente. Apri “Mappatura colonne” sopra per selezionare le colonne corrette.
+                  {pdfOutput?.isScanned
+                    ? "PDF scansionato privo di testo digitale. Esporta il computo direttamente da PriMus oppure carica il file Excel/CSV."
+                    : "Nessuna voce riconosciuta. Verifica il file caricato o la mappatura colonne."}
                 </div>
               ) : (
                 <ComputoPreviewTree
@@ -568,6 +858,8 @@ export function ImportaComputoDialog(props: Props) {
                   voceMacroOverrides={voceMacroOverrides}
                   excludedKeys={excludedKeys}
                   rememberPhaseMap={rememberPhaseMap}
+                  onlyNeedsReview={onlyNeedsReview}
+                  aiSuggestions={aiSuggestions}
                   onFaseMacroChange={(faseIdx, macroId) =>
                     setFaseMacroMap((prev) => ({ ...prev, [faseIdx]: macroId }))
                   }
