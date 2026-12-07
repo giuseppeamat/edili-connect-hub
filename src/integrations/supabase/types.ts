@@ -274,7 +274,10 @@ export type Database = {
           archived_at: string | null
           archived_by: string | null
           codice: string | null
+          costo_materiali_unitario: number | null
+          costo_noli_unitario: number | null
           costo_riferimento: number | null
+          costo_subappalti_unitario: number | null
           created_at: string
           created_by: string | null
           descrizione: string
@@ -295,7 +298,10 @@ export type Database = {
           archived_at?: string | null
           archived_by?: string | null
           codice?: string | null
+          costo_materiali_unitario?: number | null
+          costo_noli_unitario?: number | null
           costo_riferimento?: number | null
+          costo_subappalti_unitario?: number | null
           created_at?: string
           created_by?: string | null
           descrizione: string
@@ -315,7 +321,10 @@ export type Database = {
           archived_at?: string | null
           archived_by?: string | null
           codice?: string | null
+          costo_materiali_unitario?: number | null
+          costo_noli_unitario?: number | null
           costo_riferimento?: number | null
+          costo_subappalti_unitario?: number | null
           created_at?: string
           created_by?: string | null
           descrizione?: string
@@ -595,6 +604,7 @@ export type Database = {
           importo_sostenuto: number
           is_locked: boolean
           note: string | null
+          ore_previste: number | null
           organization_id: string
           periodo_riferimento: string | null
           posizione: number
@@ -627,6 +637,7 @@ export type Database = {
           importo_sostenuto?: number
           is_locked?: boolean
           note?: string | null
+          ore_previste?: number | null
           organization_id: string
           periodo_riferimento?: string | null
           posizione?: number
@@ -658,6 +669,7 @@ export type Database = {
           importo_sostenuto?: number
           is_locked?: boolean
           note?: string | null
+          ore_previste?: number | null
           organization_id?: string
           periodo_riferimento?: string | null
           posizione?: number
@@ -2832,6 +2844,13 @@ export type Database = {
           categoria: string | null
           categoria_id: string | null
           codice: string | null
+          costo_manodopera_manuale: boolean
+          costo_manodopera_previsto: number | null
+          costo_materiali_previsto: number | null
+          costo_noli_previsto: number | null
+          costo_orario_previsto: number | null
+          costo_previsto_totale: number | null
+          costo_subappalti_previsto: number | null
           costo_totale: number
           costo_unitario: number
           created_at: string
@@ -2844,6 +2863,7 @@ export type Database = {
           margine_pct: number
           note: string | null
           ordine: number
+          ore_previste: number | null
           organization_id: string
           preventivo_id: string
           prezzo_unitario: number
@@ -2862,6 +2882,13 @@ export type Database = {
           categoria?: string | null
           categoria_id?: string | null
           codice?: string | null
+          costo_manodopera_manuale?: boolean
+          costo_manodopera_previsto?: number | null
+          costo_materiali_previsto?: number | null
+          costo_noli_previsto?: number | null
+          costo_orario_previsto?: number | null
+          costo_previsto_totale?: number | null
+          costo_subappalti_previsto?: number | null
           costo_totale?: number
           costo_unitario?: number
           created_at?: string
@@ -2874,6 +2901,7 @@ export type Database = {
           margine_pct?: number
           note?: string | null
           ordine?: number
+          ore_previste?: number | null
           organization_id: string
           preventivo_id: string
           prezzo_unitario?: number
@@ -2891,6 +2919,13 @@ export type Database = {
           categoria?: string | null
           categoria_id?: string | null
           codice?: string | null
+          costo_manodopera_manuale?: boolean
+          costo_manodopera_previsto?: number | null
+          costo_materiali_previsto?: number | null
+          costo_noli_previsto?: number | null
+          costo_orario_previsto?: number | null
+          costo_previsto_totale?: number | null
+          costo_subappalti_previsto?: number | null
           costo_totale?: number
           costo_unitario?: number
           created_at?: string
@@ -2903,6 +2938,7 @@ export type Database = {
           margine_pct?: number
           note?: string | null
           ordine?: number
+          ore_previste?: number | null
           organization_id?: string
           preventivo_id?: string
           prezzo_unitario?: number
@@ -4160,6 +4196,7 @@ export type Database = {
         Args: { _riga_id: string }
         Returns: string
       }
+      _costo_orario_medio: { Args: { _org: string }; Returns: number }
       _log_audit: {
         Args: {
           _action: string
@@ -4370,6 +4407,7 @@ export type Database = {
           importo_sostenuto: number
           is_locked: boolean
           note: string | null
+          ore_previste: number | null
           organization_id: string
           periodo_riferimento: string | null
           posizione: number
@@ -4599,6 +4637,7 @@ export type Database = {
           importo_sostenuto: number
           is_locked: boolean
           note: string | null
+          ore_previste: number | null
           organization_id: string
           periodo_riferimento: string | null
           posizione: number
@@ -4801,6 +4840,10 @@ export type Database = {
           rapportini: number
           righe: number
         }[]
+      }
+      get_costo_orario_medio_previsto: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       get_costo_orario_membro_at_date: {
         Args: { _data: string; _membro_id: string; _org: string }
@@ -5109,6 +5152,7 @@ export type Database = {
           importo_sostenuto: number
           is_locked: boolean
           note: string | null
+          ore_previste: number | null
           organization_id: string
           periodo_riferimento: string | null
           posizione: number
@@ -5227,6 +5271,16 @@ export type Database = {
           id: string
           updated_at: string
         }[]
+      }
+      save_catalogo_sottovoce_previsti: {
+        Args: {
+          _costo_materiali_unitario: number
+          _costo_noli_unitario: number
+          _costo_subappalti_unitario: number
+          _expected_updated_at: string
+          _id: string
+        }
+        Returns: string
       }
       save_computo_import_profilo: {
         Args: {
@@ -5359,6 +5413,7 @@ export type Database = {
           importo_sostenuto: number
           is_locked: boolean
           note: string | null
+          ore_previste: number | null
           organization_id: string
           periodo_riferimento: string | null
           posizione: number

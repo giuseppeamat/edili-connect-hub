@@ -10,6 +10,9 @@ export type CatalogoSottovoce = {
   prezzo_riferimento: number | null;
   costo_riferimento: number | null;
   ore_per_unita: number | null;
+  costo_materiali_unitario?: number | null;
+  costo_noli_unitario?: number | null;
+  costo_subappalti_unitario?: number | null;
   sinonimi: string[];
   archived_at: string | null;
   updated_at: string;

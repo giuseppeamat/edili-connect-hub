@@ -271,7 +271,28 @@ const upsertVoceSchema = z.object({
   maggiorazione_pct: z.number().min(0).max(100).optional(),
   iva_pct: z.number().min(0).max(100).optional(),
   note: z.string().max(2000).nullable().optional(),
+  // Previsti (blocco B): undefined = non toccare, null = svuota
+  ore_previste: z.number().min(0).max(1_000_000).nullable().optional(),
+  costo_orario_previsto: z.number().min(0).max(10_000).nullable().optional(),
+  costo_manodopera_previsto: z.number().min(0).nullable().optional(),
+  costo_manodopera_manuale: z.boolean().optional(),
+  costo_materiali_previsto: z.number().min(0).nullable().optional(),
+  costo_noli_previsto: z.number().min(0).nullable().optional(),
+  costo_subappalti_previsto: z.number().min(0).nullable().optional(),
 });
+
+const PREVISTI_KEYS = [
+  "ore_previste", "costo_orario_previsto", "costo_manodopera_previsto", "costo_manodopera_manuale",
+  "costo_materiali_previsto", "costo_noli_previsto", "costo_subappalti_previsto",
+] as const;
+
+export const getCostoOrarioMedioPrevisto = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase.rpc("get_costo_orario_medio_previsto" as any);
+    if (error) throw error;
+    return { costo_orario_medio: data == null ? null : Number(data) };
+  });
 
 export const upsertVoce = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -297,6 +318,9 @@ export const upsertVoce = createServerFn({ method: "POST" })
       note: data.note ?? null,
       categoria_id: data.categoria_id,
     };
+    for (const k of PREVISTI_KEYS) {
+      if (data[k] !== undefined) payload[k] = data[k];
+    }
 
     if (data.id) {
       const { error } = await context.supabase.from("preventivo_voci").update(payload).eq("id", data.id);
@@ -457,6 +481,12 @@ export const duplicatePreventivo = createServerFn({ method: "POST" })
           costo_unitario: v.costo_unitario, ricarico_pct: v.ricarico_pct, prezzo_unitario: v.prezzo_unitario,
           sconto_pct: v.sconto_pct, maggiorazione_pct: v.maggiorazione_pct, iva_pct: v.iva_pct, note: v.note,
           catalogo_sottovoce_id: v.catalogo_sottovoce_id ?? null,
+          ore_previste: v.ore_previste ?? null, costo_orario_previsto: v.costo_orario_previsto ?? null,
+          costo_manodopera_previsto: v.costo_manodopera_previsto ?? null,
+          costo_manodopera_manuale: v.costo_manodopera_manuale ?? false,
+          costo_materiali_previsto: v.costo_materiali_previsto ?? null,
+          costo_noli_previsto: v.costo_noli_previsto ?? null,
+          costo_subappalti_previsto: v.costo_subappalti_previsto ?? null,
         }));
         const { error: vErr } = await context.supabase.from("preventivo_voci").insert(rows);
         if (vErr) throw vErr;

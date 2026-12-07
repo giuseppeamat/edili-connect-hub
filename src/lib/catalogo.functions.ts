@@ -117,6 +117,9 @@ export const saveCatalogoSottovoce = createServerFn({ method: "POST" })
         prezzo_riferimento: z.number().min(0).nullable().optional(),
         costo_riferimento: z.number().min(0).nullable().optional(),
         ore_per_unita: z.number().min(0).nullable().optional(),
+        costo_materiali_unitario: z.number().min(0).nullable().optional(),
+        costo_noli_unitario: z.number().min(0).nullable().optional(),
+        costo_subappalti_unitario: z.number().min(0).nullable().optional(),
         ordine: z.number().int().min(0).optional(),
         sinonimi: z.array(z.string().trim().max(120)).max(50).optional(),
       })
@@ -138,8 +141,23 @@ export const saveCatalogoSottovoce = createServerFn({ method: "POST" })
         _sinonimi: data.sinonimi ?? [],
       });
       if (error) throw error;
-      const row = Array.isArray(res) ? res[0] : res;
-      return row as { id: string; updated_at: string };
+      const row = (Array.isArray(res) ? res[0] : res) as { id: string; updated_at: string };
+      const hasPrevisti =
+        data.costo_materiali_unitario !== undefined ||
+        data.costo_noli_unitario !== undefined ||
+        data.costo_subappalti_unitario !== undefined;
+      if (hasPrevisti && row?.id) {
+        const { data: upd, error: e2 } = await context.supabase.rpc("save_catalogo_sottovoce_previsti" as any, {
+          _id: row.id,
+          _expected_updated_at: row.updated_at,
+          _costo_materiali_unitario: data.costo_materiali_unitario ?? null,
+          _costo_noli_unitario: data.costo_noli_unitario ?? null,
+          _costo_subappalti_unitario: data.costo_subappalti_unitario ?? null,
+        });
+        if (e2) throw e2;
+        return { id: row.id, updated_at: (upd as unknown as string) ?? row.updated_at };
+      }
+      return row;
     } catch (e) {
       throw new Error(mapServerError(e));
     }

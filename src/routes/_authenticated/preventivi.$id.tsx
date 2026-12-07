@@ -17,7 +17,10 @@ import {
   duplicatePreventivo,
   convertToCommessa,
   generatePreventivoPdfFn,
+  getCostoOrarioMedioPrevisto,
 } from "@/lib/preventivi.functions";
+import { VocePrevistoPanel, PrevistiRiepilogo } from "@/components/preventivi/voce-previsto";
+import { calcPrevistiVoce, subtotaliPrevisti, fmtNumIt } from "@/lib/previsti";
 import {
   catalogoKeys,
   getCatalogoLavorazioni,
@@ -78,6 +81,13 @@ function PreventivoEditor() {
   const generatePdfFn = useServerFn(generatePreventivoPdfFn);
   const getCatalogoFn = useServerFn(getCatalogoLavorazioni);
   const linkCatCatalogoFn = useServerFn(linkCategoriaPreventivoCatalogo);
+  const getTariffaFn = useServerFn(getCostoOrarioMedioPrevisto);
+  const { data: tariffaData } = useQuery({
+    queryKey: ["costo-orario-medio-previsto"],
+    queryFn: () => getTariffaFn(),
+    staleTime: 5 * 60_000,
+  });
+  const defaultTariffa = tariffaData?.costo_orario_medio ?? null;
 
   const { data: preventivo, isLoading } = useQuery({
     queryKey: ["preventivo", id],
@@ -230,6 +240,8 @@ function PreventivoEditor() {
         <Card><CardContent className="pt-6"><div className="text-xs text-muted-foreground">Margine</div><div className={`text-xl font-bold ${(preventivo.margine ?? 0) < 0 ? "text-destructive" : ""}`}>{eur(preventivo.margine)}</div></CardContent></Card>
       </div>
 
+      <PrevistiRiepilogo s={subtotaliPrevisti(voci as any[])} titolo="Previsto del preventivo (somma delle voci, prima di sconti e spese globali)" />
+
       <Tabs defaultValue="voci">
         <TabsList>
           <TabsTrigger value="voci">Categorie & Voci</TabsTrigger>
@@ -291,6 +303,7 @@ function PreventivoEditor() {
               }
               preventivoId={id}
               readOnly={readOnly}
+              defaultTariffa={defaultTariffa}
               defaultIva={Number(preventivo.iva_default_pct ?? 22)}
               onChanged={invalidateAll}
               onDeleteCat={() => confirm("Eliminare la categoria e tutte le sue voci?") && deleteCatFn({ data: { id: cat.id } }).then(() => { toast.success("Categoria eliminata"); invalidateAll(); }).catch((e: any) => toast.error(e?.message))}
@@ -386,7 +399,7 @@ function AddCategoriaButton({ preventivoId, disabled, onDone, upsertFn }: any) {
   );
 }
 
-function CategoriaCard({ cat, voci, dettagliByVoce, macrovociCatalogo, onLinkCatalogo, preventivoId, readOnly, defaultIva, onChanged, onDeleteCat, onMoveCat, upsertVoceFn, deleteVoceFn, moveVoceFn, duplicateVoceFn }: any) {
+function CategoriaCard({ cat, voci, dettagliByVoce, macrovociCatalogo, onLinkCatalogo, preventivoId, readOnly, defaultTariffa, defaultIva, onChanged, onDeleteCat, onMoveCat, upsertVoceFn, deleteVoceFn, moveVoceFn, duplicateVoceFn }: any) {
   const linkedMacro = (macrovociCatalogo ?? []).find((m: any) => m.id === cat.catalogo_macrovoce_id);
   return (
     <Card>
@@ -430,16 +443,19 @@ function CategoriaCard({ cat, voci, dettagliByVoce, macrovociCatalogo, onLinkCat
         </div>
       </CardHeader>
       <CardContent>
-        <Table className="min-w-[720px] table-fixed">
+        <div className="overflow-x-auto">
+        <Table className="min-w-[900px] table-fixed">
           <colgroup>
-            <col className="w-[30%]" />
+            <col className="w-[26%]" />
+            <col className="w-[6%]" />
             <col className="w-[7%]" />
-            <col className="w-[8%]" />
-            <col className="w-[10%]" />
-            <col className="w-[10%]" />
+            <col className="w-[9%]" />
+            <col className="w-[9%]" />
+            <col className="w-[5%]" />
+            <col className="w-[9%]" />
             <col className="w-[7%]" />
-            <col className="w-[10%]" />
-            <col className="w-[18%]" />
+            <col className="w-[9%]" />
+            <col className="w-[13%]" />
           </colgroup>
           <TableHeader>
             <TableRow>
@@ -450,34 +466,47 @@ function CategoriaCard({ cat, voci, dettagliByVoce, macrovociCatalogo, onLinkCat
               <TableHead className="text-right">Prezzo</TableHead>
               <TableHead className="text-right">Sc.%</TableHead>
               <TableHead className="text-right">Netto</TableHead>
+              <TableHead className="text-right">Ore prev.</TableHead>
+              <TableHead className="text-right">Costo prev.</TableHead>
               <TableHead></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {voci.map((v: any) => (
               <VoceRow
-                key={v.id} v={v} readOnly={readOnly}
+                key={v.id} v={v} readOnly={readOnly} defaultTariffa={defaultTariffa}
                 dettagli={(dettagliByVoce ?? []).filter((d: any) => d.voce_id === v.id)}
-                onSave={(patch: any) => upsertVoceFn({ data: { id: v.id, preventivo_id: preventivoId, categoria_id: cat.id, ...patch } }).then(() => { toast.success("Voce aggiornata"); onChanged(); }).catch((e: any) => toast.error(e?.message))}
+                onSave={(patch: any) => upsertVoceFn({ data: {
+                  id: v.id, preventivo_id: preventivoId, categoria_id: cat.id,
+                  descrizione: v.descrizione, unita_misura: v.unita_misura ?? null, quantita: Number(v.quantita),
+                  costo_unitario: Number(v.costo_unitario), prezzo_unitario: Number(v.prezzo_unitario),
+                  sconto_pct: Number(v.sconto_pct), iva_pct: Number(v.iva_pct ?? defaultIva),
+                  ricarico_pct: Number(v.ricarico_pct ?? 0), maggiorazione_pct: Number(v.maggiorazione_pct ?? 0),
+                  codice: v.codice ?? null, note: v.note ?? null,
+                  ...patch } }).then(() => { toast.success("Voce aggiornata"); onChanged(); }).catch((e: any) => { toast.error(e?.message); throw e; })}
                 onDelete={() => confirm("Eliminare la voce?") && deleteVoceFn({ data: { id: v.id } }).then(() => { toast.success("Eliminata"); onChanged(); })}
                 onMove={(dir: "up" | "down") => moveVoceFn({ data: { id: v.id, direction: dir } }).then(onChanged)}
                 onDuplicate={() => duplicateVoceFn({ data: { id: v.id } }).then(() => { toast.success("Duplicata"); onChanged(); })}
               />
             ))}
             {!readOnly && <NewVoceRow defaultIva={defaultIva} onAdd={(patch: any) => upsertVoceFn({ data: { preventivo_id: preventivoId, categoria_id: cat.id, ...patch } }).then(() => { toast.success("Voce aggiunta"); onChanged(); }).catch((e: any) => toast.error(e?.message))} />}
-            {voci.length === 0 && readOnly && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground py-4">Nessuna voce</TableCell></TableRow>}
+            {voci.length === 0 && readOnly && <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground py-4">Nessuna voce</TableCell></TableRow>}
           </TableBody>
         </Table>
+        </div>
         <div className="mt-2 text-right text-sm text-muted-foreground">
           Subtotale categoria: <span className="font-semibold text-foreground">{eur(cat.subtotale_ricavo)}</span>
         </div>
+        {voci.length > 0 && <PrevistiRiepilogo s={subtotaliPrevisti(voci)} compact />}
       </CardContent>
     </Card>
   );
 }
 
-function VoceRow({ v, dettagli = [], readOnly, onSave, onDelete, onMove, onDuplicate }: any) {
+function VoceRow({ v, dettagli = [], readOnly, defaultTariffa, onSave, onDelete, onMove, onDuplicate }: any) {
   const [edit, setEdit] = useState(false);
+  const [showPrev, setShowPrev] = useState(false);
+  const prev = calcPrevistiVoce(v);
   const [showFullDesc, setShowFullDesc] = useState(false);
   const [showDettagli, setShowDettagli] = useState(false);
   const [f, setF] = useState<any>(v);
@@ -485,6 +514,7 @@ function VoceRow({ v, dettagli = [], readOnly, onSave, onDelete, onMove, onDupli
   const hasLongDesc = Boolean(v.titolo_breve && v.descrizione && v.descrizione !== v.titolo_breve);
   if (!edit) {
     return (
+      <>
       <TableRow>
         <TableCell className="align-top space-y-1">
           <div className="flex flex-wrap items-baseline gap-1.5">
@@ -495,8 +525,11 @@ function VoceRow({ v, dettagli = [], readOnly, onSave, onDelete, onMove, onDupli
             )}
             <span>{hasLongDesc && !showFullDesc ? v.titolo_breve : v.descrizione}</span>
           </div>
-          {(hasLongDesc || dettagli.length > 0) && (
+          {(
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <button type="button" onClick={() => setShowPrev((s) => !s)} className="underline hover:text-foreground" aria-expanded={showPrev}>
+                {showPrev ? "Chiudi previsto" : prev.hasPrevisti || v.ore_previste != null ? "Previsto" : "+ Previsto"}
+              </button>
               {hasLongDesc && (
                 <button type="button" onClick={() => setShowFullDesc((s) => !s)} className="underline hover:text-foreground">
                   {showFullDesc ? "Riduci testo" : "Descrizione completa"}
@@ -529,6 +562,8 @@ function VoceRow({ v, dettagli = [], readOnly, onSave, onDelete, onMove, onDupli
         <TableCell className="text-right">{eur(v.prezzo_unitario)}</TableCell>
         <TableCell className="text-right">{Number(v.sconto_pct).toFixed(0)}</TableCell>
         <TableCell className="text-right font-medium">{eur(v.importo_netto)}</TableCell>
+        <TableCell className="text-right tabular-nums">{v.ore_previste != null ? `${fmtNumIt(Number(v.ore_previste))} h` : "—"}</TableCell>
+        <TableCell className="text-right tabular-nums">{prev.hasPrevisti ? eur(prev.totalePrevisto) : <span className="text-muted-foreground">—</span>}</TableCell>
         <TableCell className="text-right">
           {!readOnly && <div className="flex gap-1 justify-end">
             <Button size="icon" variant="ghost" onClick={() => onMove("up")}><ArrowUp className="h-3.5 w-3.5" /></Button>
@@ -539,6 +574,14 @@ function VoceRow({ v, dettagli = [], readOnly, onSave, onDelete, onMove, onDupli
           </div>}
         </TableCell>
       </TableRow>
+      {showPrev && (
+        <TableRow className="hover:bg-transparent">
+          <TableCell colSpan={10} className="pt-0">
+            <VocePrevistoPanel voce={v} defaultTariffa={defaultTariffa} readOnly={readOnly} onSave={onSave} onClose={() => setShowPrev(false)} />
+          </TableCell>
+        </TableRow>
+      )}
+      </>
     );
   }
   return (
@@ -546,10 +589,12 @@ function VoceRow({ v, dettagli = [], readOnly, onSave, onDelete, onMove, onDupli
       <TableCell><Textarea rows={2} value={f.descrizione ?? ""} onChange={e => setF({ ...f, descrizione: e.target.value })} /></TableCell>
       <TableCell><Input value={f.unita_misura ?? ""} onChange={e => setF({ ...f, unita_misura: e.target.value })} className="w-full text-center" /></TableCell>
       <TableCell><Input type="number" step="0.01" value={f.quantita ?? 0} onChange={e => setF({ ...f, quantita: e.target.value })} className="w-full text-right" /></TableCell>
-      <TableCell><Input type="number" step="0.01" value={f.costo_unitario ?? 0} onChange={e => setF({ ...f, costo_unitario: e.target.value })} className="w-full text-right" /></TableCell>
+      <TableCell><Input type="number" step="0.01" value={f.costo_unitario ?? 0} disabled={prev.hasPrevisti} title={prev.hasPrevisti ? "Calcolato dal previsto" : undefined} onChange={e => setF({ ...f, costo_unitario: e.target.value })} className="w-full text-right" /></TableCell>
       <TableCell><Input type="number" step="0.01" value={f.prezzo_unitario ?? 0} onChange={e => setF({ ...f, prezzo_unitario: e.target.value })} className="w-full text-right" /></TableCell>
       <TableCell><Input type="number" step="0.01" value={f.sconto_pct ?? 0} onChange={e => setF({ ...f, sconto_pct: e.target.value })} className="w-full text-right" /></TableCell>
       <TableCell className="text-right text-muted-foreground text-xs">auto</TableCell>
+      <TableCell className="text-right text-muted-foreground text-xs">{v.ore_previste != null ? `${fmtNumIt(Number(v.ore_previste))} h` : "—"}</TableCell>
+      <TableCell className="text-right text-muted-foreground text-xs">{prev.hasPrevisti ? eur(prev.totalePrevisto) : "—"}</TableCell>
       <TableCell className="text-right">
         <div className="flex gap-1 justify-end">
           <Button size="sm" onClick={() => { onSave({
@@ -557,7 +602,7 @@ function VoceRow({ v, dettagli = [], readOnly, onSave, onDelete, onMove, onDupli
             quantita: Number(f.quantita), costo_unitario: Number(f.costo_unitario),
             prezzo_unitario: Number(f.prezzo_unitario), sconto_pct: Number(f.sconto_pct),
             iva_pct: Number(f.iva_pct ?? 22),
-          }); setEdit(false); }}>Salva</Button>
+          })?.catch?.(() => {}); setEdit(false); }}>Salva</Button>
           <Button size="sm" variant="ghost" onClick={() => { setF(v); setEdit(false); }}>Annulla</Button>
         </div>
       </TableCell>
@@ -585,6 +630,8 @@ function NewVoceRow({ defaultIva, onAdd }: any) {
       <TableCell><Input type="number" step="0.01" value={f.costo_unitario} onChange={e => setF({ ...f, costo_unitario: e.target.value })} className="w-full text-right" /></TableCell>
       <TableCell><Input type="number" step="0.01" value={f.prezzo_unitario} onChange={e => setF({ ...f, prezzo_unitario: e.target.value })} className="w-full text-right" /></TableCell>
       <TableCell><Input type="number" step="0.01" value={f.sconto_pct} onChange={e => setF({ ...f, sconto_pct: e.target.value })} className="w-full text-right" /></TableCell>
+      <TableCell></TableCell>
+      <TableCell></TableCell>
       <TableCell></TableCell>
       <TableCell className="text-right"><Button size="sm" onClick={submit}><Plus className="h-4 w-4 mr-1" />Aggiungi</Button></TableCell>
     </TableRow>

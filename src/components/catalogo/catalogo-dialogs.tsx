@@ -141,6 +141,9 @@ export function SottovoceDialog({
   const [prezzo, setPrezzo] = useState("");
   const [costo, setCosto] = useState("");
   const [ore, setOre] = useState("");
+  const [mat, setMat] = useState("");
+  const [noli, setNoli] = useState("");
+  const [sub, setSub] = useState("");
   const [sinonimiRaw, setSinonimiRaw] = useState("");
 
   useEffect(() => {
@@ -152,15 +155,23 @@ export function SottovoceDialog({
     setPrezzo(sottovoce?.prezzo_riferimento != null ? String(sottovoce.prezzo_riferimento) : "");
     setCosto(sottovoce?.costo_riferimento != null ? String(sottovoce.costo_riferimento) : "");
     setOre(sottovoce?.ore_per_unita != null ? String(sottovoce.ore_per_unita) : "");
+    const sv: any = sottovoce;
+    setMat(sv?.costo_materiali_unitario != null ? String(sv.costo_materiali_unitario) : "");
+    setNoli(sv?.costo_noli_unitario != null ? String(sv.costo_noli_unitario) : "");
+    setSub(sv?.costo_subappalti_unitario != null ? String(sv.costo_subappalti_unitario) : "");
     setSinonimiRaw((sottovoce?.sinonimi ?? []).join(", "));
   }, [open, sottovoce, defaultMacrovoceId, macrovoci]);
 
   const pVal = numOrNull(prezzo);
   const cVal = numOrNull(costo);
   const oVal = numOrNull(ore);
+  const mVal = numOrNull(mat);
+  const nVal = numOrNull(noli);
+  const sVal = numOrNull(sub);
+  const bad = (v: number | null) => v !== null && (Number.isNaN(v) || v < 0);
   const numInvalid =
     canSeeCosts &&
-    ((pVal !== null && (Number.isNaN(pVal) || pVal < 0)) ||
+    (bad(mVal) || bad(nVal) || bad(sVal) || (pVal !== null && (Number.isNaN(pVal) || pVal < 0)) ||
       (cVal !== null && (Number.isNaN(cVal) || cVal < 0)) ||
       (oVal !== null && (Number.isNaN(oVal) || oVal < 0)));
 
@@ -178,6 +189,9 @@ export function SottovoceDialog({
                 prezzo_riferimento: pVal,
                 costo_riferimento: cVal,
                 ore_per_unita: oVal,
+                costo_materiali_unitario: mVal,
+                costo_noli_unitario: nVal,
+                costo_subappalti_unitario: sVal,
               }
             : {}),
           sinonimi: parseSinonimiInput(sinonimiRaw),
@@ -267,6 +281,21 @@ export function SottovoceDialog({
                   placeholder="—"
                   onChange={(e) => setOre(e.target.value)}
                 />
+              </div>
+            </div>
+          )}
+          {canSeeCosts && (
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">
+                Previsti di default per unità di misura (usati quando aggiungi la voce a un preventivo, moltiplicati per la quantità)
+              </p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {([["Materiali €/unità", mat, setMat], ["Noli €/unità", noli, setNoli], ["Subappalti €/unità", sub, setSub]] as const).map(([lbl, val, set]) => (
+                  <div key={lbl}>
+                    <Label>{lbl}</Label>
+                    <Input type="number" min="0" step="0.01" inputMode="decimal" value={val} placeholder="—" onChange={(e) => set(e.target.value)} />
+                  </div>
+                ))}
               </div>
             </div>
           )}
