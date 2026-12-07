@@ -19,6 +19,8 @@ import {
   generatePreventivoPdfFn,
   getCostoOrarioMedioPrevisto,
 } from "@/lib/preventivi.functions";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { VocePrevistoPanel, PrevistiRiepilogo } from "@/components/preventivi/voce-previsto";
 import { calcPrevistiVoce, subtotaliPrevisti, fmtNumIt } from "@/lib/previsti";
 import {
@@ -506,6 +508,7 @@ function CategoriaCard({ cat, voci, dettagliByVoce, macrovociCatalogo, onLinkCat
 function VoceRow({ v, dettagli = [], readOnly, defaultTariffa, onSave, onDelete, onMove, onDuplicate }: any) {
   const [edit, setEdit] = useState(false);
   const [showPrev, setShowPrev] = useState(false);
+  const isMobile = useIsMobile();
   const prev = calcPrevistiVoce(v);
   const [showFullDesc, setShowFullDesc] = useState(false);
   const [showDettagli, setShowDettagli] = useState(false);
@@ -574,7 +577,18 @@ function VoceRow({ v, dettagli = [], readOnly, defaultTariffa, onSave, onDelete,
           </div>}
         </TableCell>
       </TableRow>
-      {showPrev && (
+      {showPrev && isMobile && (
+        <Sheet open onOpenChange={(o) => { if (!o) setShowPrev(false); }}>
+          <SheetContent side="bottom" className="flex max-h-[90dvh] flex-col gap-0 p-0">
+            <SheetHeader className="shrink-0 border-b px-4 py-3 pr-12 text-left">
+              <SheetTitle className="truncate text-base">Previsto · {v.descrizione}</SheetTitle>
+              <SheetDescription className="sr-only">Ore e costi previsti della voce</SheetDescription>
+            </SheetHeader>
+            <VocePrevistoPanel mobile voce={v} defaultTariffa={defaultTariffa} readOnly={readOnly} onSave={onSave} onClose={() => setShowPrev(false)} />
+          </SheetContent>
+        </Sheet>
+      )}
+      {showPrev && !isMobile && (
         <TableRow className="hover:bg-transparent">
           <TableCell colSpan={10} className="pt-0">
             <VocePrevistoPanel voce={v} defaultTariffa={defaultTariffa} readOnly={readOnly} onSave={onSave} onClose={() => setShowPrev(false)} />

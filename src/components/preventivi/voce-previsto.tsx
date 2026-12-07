@@ -13,6 +13,8 @@ type Props = {
   readOnly: boolean;
   onSave: (patch: Record<string, number | boolean | null>) => Promise<unknown> | void;
   onClose: () => void;
+  /** Layout per pannello mobile a tutta larghezza: footer fisso, target 44px, niente scorciatoie Invio/Esc */
+  mobile?: boolean;
 };
 
 const FIELDS = [
@@ -26,7 +28,7 @@ const FIELDS = [
 
 type Key = (typeof FIELDS)[number][0];
 
-export function VocePrevistoPanel({ voce, defaultTariffa, readOnly, onSave, onClose }: Props) {
+export function VocePrevistoPanel({ voce, defaultTariffa, readOnly, onSave, onClose, mobile = false }: Props) {
   const init = () => {
     const o: Record<string, string> = {};
     for (const [k] of FIELDS) o[k] = voce[k] == null ? "" : fmtNumIt(Number(voce[k]), 4);
@@ -73,10 +75,11 @@ export function VocePrevistoPanel({ voce, defaultTariffa, readOnly, onSave, onCl
 
   return (
     <div
-      className="rounded-md border bg-muted/30 p-3 space-y-3"
-      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void save(); } if (e.key === "Escape") onClose(); }}
+      className={mobile ? "flex min-h-0 flex-1 flex-col" : "rounded-md border bg-muted/30 p-3 space-y-3"}
+      onKeyDown={mobile ? undefined : (e) => { if (e.key === "Enter") { e.preventDefault(); void save(); } if (e.key === "Escape") onClose(); }}
     >
-      <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+      <div className={mobile ? "min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3" : "contents"}>
+      <div className={mobile ? "grid gap-3 grid-cols-2" : "grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"}>
         {FIELDS.map(([k, label]) => {
           const isMano = k === "costo_manodopera_previsto";
           const disabled = readOnly || (isMano && !manuale);
@@ -88,7 +91,7 @@ export function VocePrevistoPanel({ voce, defaultTariffa, readOnly, onSave, onCl
                 id={`${voce.id}-${k}`}
                 inputMode="decimal"
                 autoComplete="off"
-                className="h-9 text-right tabular-nums"
+                className={`${mobile ? "h-11 text-base" : "h-9"} text-right tabular-nums`}
                 placeholder={isMano && !manuale ? "ore × €/h" : "—"}
                 value={shown}
                 disabled={disabled}
@@ -98,13 +101,14 @@ export function VocePrevistoPanel({ voce, defaultTariffa, readOnly, onSave, onCl
           );
         })}
       </div>
-      <label className="flex items-center gap-2 text-xs">
-        <Checkbox checked={manuale} disabled={readOnly} onCheckedChange={(c) => setManuale(c === true)} />
+      <label className={`flex items-center gap-2 text-xs ${mobile ? "min-h-11" : ""}`}>
+        <Checkbox className={mobile ? "h-5 w-5" : undefined} checked={manuale} disabled={readOnly} onCheckedChange={(c) => setManuale(c === true)} />
         Inserisco a mano il costo manodopera (invece di ore × costo orario)
       </label>
       {invalid && <p className="text-xs text-destructive">I valori devono essere numeri maggiori o uguali a zero (es. 1.234,50).</p>}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <div className="text-muted-foreground">
+      </div>
+      <div className={mobile ? "shrink-0 space-y-2 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-sm" : "flex flex-wrap items-center justify-between gap-2 text-sm"}>
+        <div className="text-muted-foreground" aria-live="polite">
           Costo previsto voce: <strong className="text-foreground">{calc.hasPrevisti ? eur(calc.totalePrevisto) : "—"}</strong>
           {calc.hasPrevisti && (
             <> · Margine previsto: <strong className={margine < 0 ? "text-destructive" : "text-foreground"}>{eur(margine)}</strong>
@@ -113,9 +117,9 @@ export function VocePrevistoPanel({ voce, defaultTariffa, readOnly, onSave, onCl
           {!calc.hasPrevisti && <span className="ml-1">(se lasci vuoto resta il costo unitario attuale)</span>}
         </div>
         {!readOnly && (
-          <div className="flex gap-2">
-            <Button size="sm" variant="ghost" onClick={onClose}>Chiudi</Button>
-            <Button size="sm" onClick={() => void save()} disabled={invalid || saving}>{saving ? "Salvataggio…" : "Salva previsto"}</Button>
+          <div className={mobile ? "grid grid-cols-2 gap-2" : "flex gap-2"}>
+            <Button size="sm" className={mobile ? "h-11" : undefined} variant={mobile ? "outline" : "ghost"} onClick={onClose}>{mobile ? "Annulla" : "Chiudi"}</Button>
+            <Button size="sm" className={mobile ? "h-11" : undefined} onClick={() => void save()} disabled={invalid || saving}>{saving ? "Salvataggio…" : "Salva previsto"}</Button>
           </div>
         )}
       </div>
