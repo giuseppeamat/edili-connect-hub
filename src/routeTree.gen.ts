@@ -9,44 +9,38 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AccettaInvitoRouteImport } from './routes/accetta-invito'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AccettaInvitoRouteImport } from './routes/accetta-invito'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
-import { Route as AuthenticatedSubappaltatoriRouteImport } from './routes/_authenticated/subappaltatori'
-import { Route as AuthenticatedScadenziarioRouteImport } from './routes/_authenticated/scadenziario'
-import { Route as AuthenticatedRapportiniRouteImport } from './routes/_authenticated/rapportini'
-import { Route as AuthenticatedProfiloRouteImport } from './routes/_authenticated/profilo'
-import { Route as AuthenticatedOrganizzazioneRouteImport } from './routes/_authenticated/organizzazione'
-import { Route as AuthenticatedNotificheRouteImport } from './routes/_authenticated/notifiche'
-import { Route as AuthenticatedMaterialiRouteImport } from './routes/_authenticated/materiali'
-import { Route as AuthenticatedFornitoriRouteImport } from './routes/_authenticated/fornitori'
-import { Route as AuthenticatedDocumentiRouteImport } from './routes/_authenticated/documenti'
-import { Route as AuthenticatedCostiStrutturaRouteImport } from './routes/_authenticated/costi-struttura'
-import { Route as AuthenticatedCostiPersonaleRouteImport } from './routes/_authenticated/costi-personale'
-import { Route as AuthenticatedCatalogoLavorazioniRouteImport } from './routes/_authenticated/catalogo-lavorazioni'
 import { Route as AuthenticatedAuditRouteImport } from './routes/_authenticated/audit'
-import { Route as AuthenticatedRapportiniIndexRouteImport } from './routes/_authenticated/rapportini.index'
-import { Route as AuthenticatedPreventiviIndexRouteImport } from './routes/_authenticated/preventivi.index'
-import { Route as AuthenticatedDocumentiIndexRouteImport } from './routes/_authenticated/documenti.index'
-import { Route as AuthenticatedCommesseIndexRouteImport } from './routes/_authenticated/commesse.index'
+import { Route as AuthenticatedCatalogoLavorazioniRouteImport } from './routes/_authenticated/catalogo-lavorazioni'
+import { Route as AuthenticatedCostiPersonaleRouteImport } from './routes/_authenticated/costi-personale'
+import { Route as AuthenticatedCostiStrutturaRouteImport } from './routes/_authenticated/costi-struttura'
+import { Route as AuthenticatedDocumentiRouteImport } from './routes/_authenticated/documenti'
+import { Route as AuthenticatedFornitoriRouteImport } from './routes/_authenticated/fornitori'
+import { Route as AuthenticatedMaterialiRouteImport } from './routes/_authenticated/materiali'
+import { Route as AuthenticatedNotificheRouteImport } from './routes/_authenticated/notifiche'
+import { Route as AuthenticatedOrganizzazioneRouteImport } from './routes/_authenticated/organizzazione'
+import { Route as AuthenticatedProfiloRouteImport } from './routes/_authenticated/profilo'
+import { Route as AuthenticatedRapportiniRouteImport } from './routes/_authenticated/rapportini'
+import { Route as AuthenticatedScadenziarioRouteImport } from './routes/_authenticated/scadenziario'
+import { Route as AuthenticatedSubappaltatoriRouteImport } from './routes/_authenticated/subappaltatori'
 import { Route as AuthenticatedClientiIndexRouteImport } from './routes/_authenticated/clienti.index'
-import { Route as AuthenticatedRapportiniRapportinoIdRouteImport } from './routes/_authenticated/rapportini.$rapportinoId'
-import { Route as AuthenticatedPreventiviIdRouteImport } from './routes/_authenticated/preventivi.$id'
-import { Route as AuthenticatedDocumentiBolleRouteImport } from './routes/_authenticated/documenti.bolle'
-import { Route as AuthenticatedDocumentiDocumentoIdRouteImport } from './routes/_authenticated/documenti.$documentoId'
-import { Route as AuthenticatedCommesseCommessaIdRouteImport } from './routes/_authenticated/commesse.$commessaId'
 import { Route as AuthenticatedClientiClienteIdRouteImport } from './routes/_authenticated/clienti.$clienteId'
+import { Route as AuthenticatedCommesseIndexRouteImport } from './routes/_authenticated/commesse.index'
+import { Route as AuthenticatedCommesseCommessaIdRouteImport } from './routes/_authenticated/commesse.$commessaId'
+import { Route as AuthenticatedDocumentiIndexRouteImport } from './routes/_authenticated/documenti.index'
+import { Route as AuthenticatedDocumentiDocumentoIdRouteImport } from './routes/_authenticated/documenti.$documentoId'
+import { Route as AuthenticatedDocumentiBolleRouteImport } from './routes/_authenticated/documenti.bolle'
+import { Route as AuthenticatedPreventiviIndexRouteImport } from './routes/_authenticated/preventivi.index'
+import { Route as AuthenticatedPreventiviIdRouteImport } from './routes/_authenticated/preventivi.$id'
+import { Route as AuthenticatedRapportiniIndexRouteImport } from './routes/_authenticated/rapportini.index'
+import { Route as AuthenticatedRapportiniRapportinoIdRouteImport } from './routes/_authenticated/rapportini.$rapportinoId'
 
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccettaInvitoRoute = AccettaInvitoRouteImport.update({
@@ -54,8 +48,14 @@ const AccettaInvitoRoute = AccettaInvitoRouteImport.update({
   path: '/accetta-invito',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
-  id: '/_authenticated',
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
@@ -63,58 +63,15 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedSubappaltatoriRoute =
-  AuthenticatedSubappaltatoriRouteImport.update({
-    id: '/subappaltatori',
-    path: '/subappaltatori',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedScadenziarioRoute =
-  AuthenticatedScadenziarioRouteImport.update({
-    id: '/scadenziario',
-    path: '/scadenziario',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedRapportiniRoute = AuthenticatedRapportiniRouteImport.update({
-  id: '/rapportini',
-  path: '/rapportini',
+const AuthenticatedAuditRoute = AuthenticatedAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedProfiloRoute = AuthenticatedProfiloRouteImport.update({
-  id: '/profilo',
-  path: '/profilo',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedOrganizzazioneRoute =
-  AuthenticatedOrganizzazioneRouteImport.update({
-    id: '/organizzazione',
-    path: '/organizzazione',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedNotificheRoute = AuthenticatedNotificheRouteImport.update({
-  id: '/notifiche',
-  path: '/notifiche',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedMaterialiRoute = AuthenticatedMaterialiRouteImport.update({
-  id: '/materiali',
-  path: '/materiali',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedFornitoriRoute = AuthenticatedFornitoriRouteImport.update({
-  id: '/fornitori',
-  path: '/fornitori',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedDocumentiRoute = AuthenticatedDocumentiRouteImport.update({
-  id: '/documenti',
-  path: '/documenti',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedCostiStrutturaRoute =
-  AuthenticatedCostiStrutturaRouteImport.update({
-    id: '/costi-struttura',
-    path: '/costi-struttura',
+const AuthenticatedCatalogoLavorazioniRoute =
+  AuthenticatedCatalogoLavorazioniRouteImport.update({
+    id: '/catalogo-lavorazioni',
+    path: '/catalogo-lavorazioni',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedCostiPersonaleRoute =
@@ -123,39 +80,58 @@ const AuthenticatedCostiPersonaleRoute =
     path: '/costi-personale',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedCatalogoLavorazioniRoute =
-  AuthenticatedCatalogoLavorazioniRouteImport.update({
-    id: '/catalogo-lavorazioni',
-    path: '/catalogo-lavorazioni',
+const AuthenticatedCostiStrutturaRoute =
+  AuthenticatedCostiStrutturaRouteImport.update({
+    id: '/costi-struttura',
+    path: '/costi-struttura',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedAuditRoute = AuthenticatedAuditRouteImport.update({
-  id: '/audit',
-  path: '/audit',
+const AuthenticatedDocumentiRoute = AuthenticatedDocumentiRouteImport.update({
+  id: '/documenti',
+  path: '/documenti',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedRapportiniIndexRoute =
-  AuthenticatedRapportiniIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedRapportiniRoute,
-  } as any)
-const AuthenticatedPreventiviIndexRoute =
-  AuthenticatedPreventiviIndexRouteImport.update({
-    id: '/preventivi/',
-    path: '/preventivi/',
+const AuthenticatedFornitoriRoute = AuthenticatedFornitoriRouteImport.update({
+  id: '/fornitori',
+  path: '/fornitori',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMaterialiRoute = AuthenticatedMaterialiRouteImport.update({
+  id: '/materiali',
+  path: '/materiali',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedNotificheRoute = AuthenticatedNotificheRouteImport.update({
+  id: '/notifiche',
+  path: '/notifiche',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedOrganizzazioneRoute =
+  AuthenticatedOrganizzazioneRouteImport.update({
+    id: '/organizzazione',
+    path: '/organizzazione',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedDocumentiIndexRoute =
-  AuthenticatedDocumentiIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedDocumentiRoute,
+const AuthenticatedProfiloRoute = AuthenticatedProfiloRouteImport.update({
+  id: '/profilo',
+  path: '/profilo',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedRapportiniRoute = AuthenticatedRapportiniRouteImport.update({
+  id: '/rapportini',
+  path: '/rapportini',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedScadenziarioRoute =
+  AuthenticatedScadenziarioRouteImport.update({
+    id: '/scadenziario',
+    path: '/scadenziario',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedCommesseIndexRoute =
-  AuthenticatedCommesseIndexRouteImport.update({
-    id: '/commesse/',
-    path: '/commesse/',
+const AuthenticatedSubappaltatoriRoute =
+  AuthenticatedSubappaltatoriRouteImport.update({
+    id: '/subappaltatori',
+    path: '/subappaltatori',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedClientiIndexRoute =
@@ -164,22 +140,28 @@ const AuthenticatedClientiIndexRoute =
     path: '/clienti/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedRapportiniRapportinoIdRoute =
-  AuthenticatedRapportiniRapportinoIdRouteImport.update({
-    id: '/$rapportinoId',
-    path: '/$rapportinoId',
-    getParentRoute: () => AuthenticatedRapportiniRoute,
-  } as any)
-const AuthenticatedPreventiviIdRoute =
-  AuthenticatedPreventiviIdRouteImport.update({
-    id: '/preventivi/$id',
-    path: '/preventivi/$id',
+const AuthenticatedClientiClienteIdRoute =
+  AuthenticatedClientiClienteIdRouteImport.update({
+    id: '/clienti/$clienteId',
+    path: '/clienti/$clienteId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedDocumentiBolleRoute =
-  AuthenticatedDocumentiBolleRouteImport.update({
-    id: '/bolle',
-    path: '/bolle',
+const AuthenticatedCommesseIndexRoute =
+  AuthenticatedCommesseIndexRouteImport.update({
+    id: '/commesse/',
+    path: '/commesse/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCommesseCommessaIdRoute =
+  AuthenticatedCommesseCommessaIdRouteImport.update({
+    id: '/commesse/$commessaId',
+    path: '/commesse/$commessaId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedDocumentiIndexRoute =
+  AuthenticatedDocumentiIndexRouteImport.update({
+    id: '/',
+    path: '/',
     getParentRoute: () => AuthenticatedDocumentiRoute,
   } as any)
 const AuthenticatedDocumentiDocumentoIdRoute =
@@ -188,17 +170,35 @@ const AuthenticatedDocumentiDocumentoIdRoute =
     path: '/$documentoId',
     getParentRoute: () => AuthenticatedDocumentiRoute,
   } as any)
-const AuthenticatedCommesseCommessaIdRoute =
-  AuthenticatedCommesseCommessaIdRouteImport.update({
-    id: '/commesse/$commessaId',
-    path: '/commesse/$commessaId',
+const AuthenticatedDocumentiBolleRoute =
+  AuthenticatedDocumentiBolleRouteImport.update({
+    id: '/bolle',
+    path: '/bolle',
+    getParentRoute: () => AuthenticatedDocumentiRoute,
+  } as any)
+const AuthenticatedPreventiviIndexRoute =
+  AuthenticatedPreventiviIndexRouteImport.update({
+    id: '/preventivi/',
+    path: '/preventivi/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedClientiClienteIdRoute =
-  AuthenticatedClientiClienteIdRouteImport.update({
-    id: '/clienti/$clienteId',
-    path: '/clienti/$clienteId',
+const AuthenticatedPreventiviIdRoute =
+  AuthenticatedPreventiviIdRouteImport.update({
+    id: '/preventivi/$id',
+    path: '/preventivi/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedRapportiniIndexRoute =
+  AuthenticatedRapportiniIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedRapportiniRoute,
+  } as any)
+const AuthenticatedRapportiniRapportinoIdRoute =
+  AuthenticatedRapportiniRapportinoIdRouteImport.update({
+    id: '/$rapportinoId',
+    path: '/$rapportinoId',
+    getParentRoute: () => AuthenticatedRapportiniRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -392,18 +392,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/accetta-invito': {
@@ -413,11 +406,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccettaInvitoRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated': {
-      id: '/_authenticated'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/': {
@@ -427,81 +427,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/subappaltatori': {
-      id: '/_authenticated/subappaltatori'
-      path: '/subappaltatori'
-      fullPath: '/subappaltatori'
-      preLoaderRoute: typeof AuthenticatedSubappaltatoriRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/scadenziario': {
-      id: '/_authenticated/scadenziario'
-      path: '/scadenziario'
-      fullPath: '/scadenziario'
-      preLoaderRoute: typeof AuthenticatedScadenziarioRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/rapportini': {
-      id: '/_authenticated/rapportini'
-      path: '/rapportini'
-      fullPath: '/rapportini'
-      preLoaderRoute: typeof AuthenticatedRapportiniRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/profilo': {
-      id: '/_authenticated/profilo'
-      path: '/profilo'
-      fullPath: '/profilo'
-      preLoaderRoute: typeof AuthenticatedProfiloRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/organizzazione': {
-      id: '/_authenticated/organizzazione'
-      path: '/organizzazione'
-      fullPath: '/organizzazione'
-      preLoaderRoute: typeof AuthenticatedOrganizzazioneRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/notifiche': {
-      id: '/_authenticated/notifiche'
-      path: '/notifiche'
-      fullPath: '/notifiche'
-      preLoaderRoute: typeof AuthenticatedNotificheRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/materiali': {
-      id: '/_authenticated/materiali'
-      path: '/materiali'
-      fullPath: '/materiali'
-      preLoaderRoute: typeof AuthenticatedMaterialiRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/fornitori': {
-      id: '/_authenticated/fornitori'
-      path: '/fornitori'
-      fullPath: '/fornitori'
-      preLoaderRoute: typeof AuthenticatedFornitoriRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/documenti': {
-      id: '/_authenticated/documenti'
-      path: '/documenti'
-      fullPath: '/documenti'
-      preLoaderRoute: typeof AuthenticatedDocumentiRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/costi-struttura': {
-      id: '/_authenticated/costi-struttura'
-      path: '/costi-struttura'
-      fullPath: '/costi-struttura'
-      preLoaderRoute: typeof AuthenticatedCostiStrutturaRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/costi-personale': {
-      id: '/_authenticated/costi-personale'
-      path: '/costi-personale'
-      fullPath: '/costi-personale'
-      preLoaderRoute: typeof AuthenticatedCostiPersonaleRouteImport
+    '/_authenticated/audit': {
+      id: '/_authenticated/audit'
+      path: '/audit'
+      fullPath: '/audit'
+      preLoaderRoute: typeof AuthenticatedAuditRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/catalogo-lavorazioni': {
@@ -511,39 +441,81 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCatalogoLavorazioniRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/audit': {
-      id: '/_authenticated/audit'
-      path: '/audit'
-      fullPath: '/audit'
-      preLoaderRoute: typeof AuthenticatedAuditRouteImport
+    '/_authenticated/costi-personale': {
+      id: '/_authenticated/costi-personale'
+      path: '/costi-personale'
+      fullPath: '/costi-personale'
+      preLoaderRoute: typeof AuthenticatedCostiPersonaleRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/rapportini/': {
-      id: '/_authenticated/rapportini/'
-      path: '/'
-      fullPath: '/rapportini/'
-      preLoaderRoute: typeof AuthenticatedRapportiniIndexRouteImport
-      parentRoute: typeof AuthenticatedRapportiniRoute
-    }
-    '/_authenticated/preventivi/': {
-      id: '/_authenticated/preventivi/'
-      path: '/preventivi'
-      fullPath: '/preventivi/'
-      preLoaderRoute: typeof AuthenticatedPreventiviIndexRouteImport
+    '/_authenticated/costi-struttura': {
+      id: '/_authenticated/costi-struttura'
+      path: '/costi-struttura'
+      fullPath: '/costi-struttura'
+      preLoaderRoute: typeof AuthenticatedCostiStrutturaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/documenti/': {
-      id: '/_authenticated/documenti/'
-      path: '/'
-      fullPath: '/documenti/'
-      preLoaderRoute: typeof AuthenticatedDocumentiIndexRouteImport
-      parentRoute: typeof AuthenticatedDocumentiRoute
+    '/_authenticated/documenti': {
+      id: '/_authenticated/documenti'
+      path: '/documenti'
+      fullPath: '/documenti'
+      preLoaderRoute: typeof AuthenticatedDocumentiRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/commesse/': {
-      id: '/_authenticated/commesse/'
-      path: '/commesse'
-      fullPath: '/commesse/'
-      preLoaderRoute: typeof AuthenticatedCommesseIndexRouteImport
+    '/_authenticated/fornitori': {
+      id: '/_authenticated/fornitori'
+      path: '/fornitori'
+      fullPath: '/fornitori'
+      preLoaderRoute: typeof AuthenticatedFornitoriRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/materiali': {
+      id: '/_authenticated/materiali'
+      path: '/materiali'
+      fullPath: '/materiali'
+      preLoaderRoute: typeof AuthenticatedMaterialiRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/notifiche': {
+      id: '/_authenticated/notifiche'
+      path: '/notifiche'
+      fullPath: '/notifiche'
+      preLoaderRoute: typeof AuthenticatedNotificheRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/organizzazione': {
+      id: '/_authenticated/organizzazione'
+      path: '/organizzazione'
+      fullPath: '/organizzazione'
+      preLoaderRoute: typeof AuthenticatedOrganizzazioneRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/profilo': {
+      id: '/_authenticated/profilo'
+      path: '/profilo'
+      fullPath: '/profilo'
+      preLoaderRoute: typeof AuthenticatedProfiloRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/rapportini': {
+      id: '/_authenticated/rapportini'
+      path: '/rapportini'
+      fullPath: '/rapportini'
+      preLoaderRoute: typeof AuthenticatedRapportiniRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/scadenziario': {
+      id: '/_authenticated/scadenziario'
+      path: '/scadenziario'
+      fullPath: '/scadenziario'
+      preLoaderRoute: typeof AuthenticatedScadenziarioRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/subappaltatori': {
+      id: '/_authenticated/subappaltatori'
+      path: '/subappaltatori'
+      fullPath: '/subappaltatori'
+      preLoaderRoute: typeof AuthenticatedSubappaltatoriRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/clienti/': {
@@ -553,25 +525,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedClientiIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/rapportini/$rapportinoId': {
-      id: '/_authenticated/rapportini/$rapportinoId'
-      path: '/$rapportinoId'
-      fullPath: '/rapportini/$rapportinoId'
-      preLoaderRoute: typeof AuthenticatedRapportiniRapportinoIdRouteImport
-      parentRoute: typeof AuthenticatedRapportiniRoute
-    }
-    '/_authenticated/preventivi/$id': {
-      id: '/_authenticated/preventivi/$id'
-      path: '/preventivi/$id'
-      fullPath: '/preventivi/$id'
-      preLoaderRoute: typeof AuthenticatedPreventiviIdRouteImport
+    '/_authenticated/clienti/$clienteId': {
+      id: '/_authenticated/clienti/$clienteId'
+      path: '/clienti/$clienteId'
+      fullPath: '/clienti/$clienteId'
+      preLoaderRoute: typeof AuthenticatedClientiClienteIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/documenti/bolle': {
-      id: '/_authenticated/documenti/bolle'
-      path: '/bolle'
-      fullPath: '/documenti/bolle'
-      preLoaderRoute: typeof AuthenticatedDocumentiBolleRouteImport
+    '/_authenticated/commesse/': {
+      id: '/_authenticated/commesse/'
+      path: '/commesse'
+      fullPath: '/commesse/'
+      preLoaderRoute: typeof AuthenticatedCommesseIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/commesse/$commessaId': {
+      id: '/_authenticated/commesse/$commessaId'
+      path: '/commesse/$commessaId'
+      fullPath: '/commesse/$commessaId'
+      preLoaderRoute: typeof AuthenticatedCommesseCommessaIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/documenti/': {
+      id: '/_authenticated/documenti/'
+      path: '/'
+      fullPath: '/documenti/'
+      preLoaderRoute: typeof AuthenticatedDocumentiIndexRouteImport
       parentRoute: typeof AuthenticatedDocumentiRoute
     }
     '/_authenticated/documenti/$documentoId': {
@@ -581,19 +560,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDocumentiDocumentoIdRouteImport
       parentRoute: typeof AuthenticatedDocumentiRoute
     }
-    '/_authenticated/commesse/$commessaId': {
-      id: '/_authenticated/commesse/$commessaId'
-      path: '/commesse/$commessaId'
-      fullPath: '/commesse/$commessaId'
-      preLoaderRoute: typeof AuthenticatedCommesseCommessaIdRouteImport
+    '/_authenticated/documenti/bolle': {
+      id: '/_authenticated/documenti/bolle'
+      path: '/bolle'
+      fullPath: '/documenti/bolle'
+      preLoaderRoute: typeof AuthenticatedDocumentiBolleRouteImport
+      parentRoute: typeof AuthenticatedDocumentiRoute
+    }
+    '/_authenticated/preventivi/': {
+      id: '/_authenticated/preventivi/'
+      path: '/preventivi'
+      fullPath: '/preventivi/'
+      preLoaderRoute: typeof AuthenticatedPreventiviIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/clienti/$clienteId': {
-      id: '/_authenticated/clienti/$clienteId'
-      path: '/clienti/$clienteId'
-      fullPath: '/clienti/$clienteId'
-      preLoaderRoute: typeof AuthenticatedClientiClienteIdRouteImport
+    '/_authenticated/preventivi/$id': {
+      id: '/_authenticated/preventivi/$id'
+      path: '/preventivi/$id'
+      fullPath: '/preventivi/$id'
+      preLoaderRoute: typeof AuthenticatedPreventiviIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/rapportini/': {
+      id: '/_authenticated/rapportini/'
+      path: '/'
+      fullPath: '/rapportini/'
+      preLoaderRoute: typeof AuthenticatedRapportiniIndexRouteImport
+      parentRoute: typeof AuthenticatedRapportiniRoute
+    }
+    '/_authenticated/rapportini/$rapportinoId': {
+      id: '/_authenticated/rapportini/$rapportinoId'
+      path: '/$rapportinoId'
+      fullPath: '/rapportini/$rapportinoId'
+      preLoaderRoute: typeof AuthenticatedRapportiniRapportinoIdRouteImport
+      parentRoute: typeof AuthenticatedRapportiniRoute
     }
   }
 }
