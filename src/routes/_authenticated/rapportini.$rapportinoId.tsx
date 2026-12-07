@@ -307,7 +307,7 @@ function RapportinoDetailPage() {
         </TabsContent>
 
         <TabsContent value="personale">
-          <PersonaleSection rapportinoId={rapportinoId} readOnly={!canEdit} />
+          <PersonaleSection rapportinoId={rapportinoId} commessaId={r.commessa_id} readOnly={!canEdit} />
 
           {canViewEcon && (
             <Card className="mt-4">

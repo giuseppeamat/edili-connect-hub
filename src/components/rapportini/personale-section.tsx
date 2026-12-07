@@ -9,17 +9,19 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Plus, Trash2, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { listAssignableMembers } from "@/lib/organization-members.functions";
 import {
   getRapportinoPersonale,
   saveRapportinoPersonale,
   ricalcolaRighePersonaleMancanti,
+  getLavorazioniCommessa,
 } from "@/lib/rapportini-personale.functions";
+import { RigheLavorazioneEditor, draftDaRiga, payloadRiga, type DraftRiga } from "@/components/rapportini/righe-lavorazione-editor";
+import { validaRigheLavorazione, type Lavorazione } from "@/lib/rapportini-lavorazioni";
 import {
   STATO_PERSONALE_LABEL,
   totaliPersonale,
-  validaRighe,
   righeRicalcolabili,
   type RigaPersonale,
   type StatoContabilizzazione,
@@ -34,13 +36,15 @@ const STATO_VARIANT: Record<StatoContabilizzazione, string> = {
   annullato: "text-zinc-500 border-zinc-300",
 };
 
-type Draft = { membro_id: string; ore: string; nota: string; mansione: string };
+type Draft = DraftRiga;
 
 export function PersonaleSection({
   rapportinoId,
+  commessaId,
   readOnly,
 }: {
   rapportinoId: string;
+  commessaId?: string | null;
   readOnly?: boolean;
 }) {
   const qc = useQueryClient();
@@ -48,6 +52,7 @@ export function PersonaleSection({
   const membriFn = useServerFn(listAssignableMembers);
   const saveFn = useServerFn(saveRapportinoPersonale);
   const recalcFn = useServerFn(ricalcolaRighePersonaleMancanti);
+  const lavorazioniFn = useServerFn(getLavorazioniCommessa);
 
   const personaleKey = [...rapportiniKeys.detail(rapportinoId), "personale"] as const;
 
@@ -59,6 +64,12 @@ export function PersonaleSection({
   const { data: membri = [] } = useQuery({
     queryKey: ["organization-members", "assignable"],
     queryFn: async () => await membriFn(),
+  });
+
+  const { data: lavorazioni = [] } = useQuery({
+    queryKey: ["commessa", commessaId, "lavorazioni"],
+    queryFn: async () => (await lavorazioniFn({ data: { commessa_id: commessaId! } })) as Lavorazione[],
+    enabled: !!commessaId,
   });
 
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -74,14 +85,7 @@ export function PersonaleSection({
 
   useEffect(() => {
     if (dirty) return;
-    setDrafts(
-      attive.map((r) => ({
-        membro_id: r.membro_id,
-        ore: String(Number(r.ore ?? 0)),
-        nota: r.nota ?? "",
-        mansione: (r as any).mansione ?? "",
-      })),
-    );
+    setDrafts(attive.map(draftDaRiga));
   }, [attive, dirty]);
 
   const canSeeCosts = (righe as any[])[0]?.can_see_costs === true;
@@ -107,12 +111,7 @@ export function PersonaleSection({
         data: {
           rapportino_id: rapportinoId,
           allow_recalc: allowRecalc,
-          righe: drafts.map((d) => ({
-            membro_id: d.membro_id,
-            ore: Number(d.ore),
-            nota: d.nota.trim() ? d.nota.trim() : null,
-            mansione: d.mansione.trim() ? d.mansione.trim() : null,
-          })),
+          righe: drafts.map(payloadRiga),
         },
       }),
     onSuccess: () => {
@@ -144,8 +143,11 @@ export function PersonaleSection({
   });
 
 
-  const membriUsati = new Set(drafts.map((d) => d.membro_id));
-  const errore = drafts.length ? validaRighe(drafts.map((d) => ({ membro_id: d.membro_id, ore: Number(d.ore) }))) : null;
+  const nomeDi = (id: string) => {
+    const m = (membri as any[]).find((x) => x.id === id);
+    return m ? [m.nome, m.cognome].filter(Boolean).join(" ") : "Una persona";
+  };
+  const errore = drafts.length ? validaRigheLavorazione(drafts.map(payloadRiga), nomeDi) : null;
   const ricalcolabili = righeRicalcolabili(righe as RigaPersonale[]);
 
   const nomeMembro = (id: string) => {
@@ -178,119 +180,33 @@ export function PersonaleSection({
                 <RefreshCw className="h-4 w-4 mr-1" /> Ricalcola costi mancanti
               </Button>
             )}
-            {!readOnly && (
-              <Button
-                size="sm"
-                onClick={() => {
-                  setDirty(true);
-                  setDrafts((d) => [...d, { membro_id: "", ore: "8", nota: "", mansione: "" }]);
-                }}
-              >
-                <Plus className="h-4 w-4 mr-1" /> Aggiungi persona
-              </Button>
-            )}
           </div>
         </div>
 
         {isLoading ? (
           <div className="text-sm text-muted-foreground">Caricamento…</div>
-        ) : drafts.length === 0 ? (
-          <div className="text-sm text-muted-foreground">
-            Nessuna persona associata a questo rapportino.
-          </div>
         ) : (
-          <div className="space-y-2">
-            {drafts.map((d, i) => {
-              const riga = attive.find((r) => r.membro_id === d.membro_id);
+          <RigheLavorazioneEditor
+            righe={drafts}
+            membri={membri as any[]}
+            lavorazioni={lavorazioni}
+            readOnly={readOnly}
+            onChange={(next) => { setDirty(true); setDrafts(next); }}
+            renderStato={(d) => {
+              const riga = d.id ? attive.find((r) => r.id === d.id) : undefined;
+              const stato = riga?.stato_contabilizzazione ?? "da_contabilizzare";
               return (
-                <div key={`${d.membro_id || "new"}-${i}`} className="grid gap-2 md:grid-cols-12 items-end border-b pb-2">
-                  <div className="md:col-span-3">
-                    <Label className="text-xs">Persona</Label>
-                    <Select
-                      value={d.membro_id || undefined}
-                      disabled={readOnly}
-                      onValueChange={(v) => {
-                        setDirty(true);
-                        setDrafts((arr) => arr.map((x, j) => (j === i ? { ...x, membro_id: v } : x)));
-                      }}
-                    >
-                      <SelectTrigger><SelectValue placeholder="Seleziona persona" /></SelectTrigger>
-                      <SelectContent>
-                        {(membri as any[])
-                          .filter((m) => m.id === d.membro_id || !membriUsati.has(m.id))
-                          .map((m) => (
-                            <SelectItem key={m.id} value={m.id}>
-                              {[m.nome, m.cognome].filter(Boolean).join(" ")}
-                            </SelectItem>
-                          ))}
-                        {(membri as any[]).length === 0 && (
-                          <SelectItem value="__none__" disabled>Nessun membro disponibile</SelectItem>
-                        )}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="md:col-span-2">
-                    <Label className="text-xs">Mansione</Label>
-                    <Input
-                      value={d.mansione}
-                      disabled={readOnly}
-                      maxLength={100}
-                      placeholder={
-                        (membri as any[]).find((m) => m.id === d.membro_id)?.qualifica ?? "es. muratore"
-                      }
-                      onChange={(e) => {
-                        setDirty(true);
-                        setDrafts((arr) => arr.map((x, j) => (j === i ? { ...x, mansione: e.target.value } : x)));
-                      }}
-                    />
-                  </div>
-                  <div className="md:col-span-2">
-                    <Label className="text-xs">Ore</Label>
-                    <Input
-                      type="number" min="0.5" max="24" step="0.5" value={d.ore} disabled={readOnly}
-                      onChange={(e) => {
-                        setDirty(true);
-                        setDrafts((arr) => arr.map((x, j) => (j === i ? { ...x, ore: e.target.value } : x)));
-                      }}
-                    />
-                  </div>
-                  <div className="md:col-span-2">
-                    <Label className="text-xs">Nota</Label>
-                    <Input
-                      value={d.nota} disabled={readOnly} maxLength={500}
-                      onChange={(e) => {
-                        setDirty(true);
-                        setDrafts((arr) => arr.map((x, j) => (j === i ? { ...x, nota: e.target.value } : x)));
-                      }}
-                    />
-                  </div>
-                  <div className="md:col-span-2 text-xs">
-                    <div className="mb-1">
-                      <Badge variant="outline" className={STATO_VARIANT[riga?.stato_contabilizzazione ?? "da_contabilizzare"]}>
-                        {STATO_PERSONALE_LABEL[riga?.stato_contabilizzazione ?? "da_contabilizzare"]}
-                      </Badge>
+                <div className="space-y-0.5">
+                  <Badge variant="outline" className={STATO_VARIANT[stato]}>{STATO_PERSONALE_LABEL[stato]}</Badge>
+                  {canSeeCosts && riga?.costo_congelato != null && (
+                    <div className="text-muted-foreground">
+                      € {Number(riga.tariffa_oraria_congelata ?? 0).toFixed(2)}/h · <strong>€ {Number(riga.costo_congelato).toFixed(2)}</strong>
                     </div>
-                    {canSeeCosts && riga?.costo_congelato != null && (
-                      <div className="text-muted-foreground">
-                        € {Number(riga.tariffa_oraria_congelata ?? 0).toFixed(2)}/h · <strong>€ {Number(riga.costo_congelato).toFixed(2)}</strong>
-                      </div>
-                    )}
-                  </div>
-                  <div className="md:col-span-1 flex justify-end">
-                    {!readOnly && (
-                      <Button
-                        size="icon" variant="ghost"
-                        onClick={() => { setDirty(true); setDrafts((arr) => arr.filter((_, j) => j !== i)); }}
-                        aria-label="Rimuovi persona"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
+                  )}
                 </div>
               );
-            })}
-          </div>
+            }}
+          />
         )}
 
         {!readOnly && dirty && (
@@ -354,11 +270,11 @@ export function PersonaleSection({
             {attive
               .filter((r) => r.stato_contabilizzazione === "contabilizzato")
               .map((r) => {
-                const d = drafts.find((x) => x.membro_id === r.membro_id);
+                const d = drafts.find((x) => x.id === r.id);
                 return (
-                  <div key={r.id} className="flex justify-between border-b py-1">
-                    <span>{r.membro_nome || nomeMembro(r.membro_id)}</span>
-                    <span>{Number(r.ore).toFixed(2)} h → {Number(d?.ore ?? r.ore).toFixed(2)} h</span>
+                  <div key={r.id} className="flex justify-between gap-2 border-b py-1">
+                    <span className="min-w-0 truncate">{r.membro_nome || nomeMembro(r.membro_id)} · {(r as any).lavorazione_label ?? "non attribuito"}</span>
+                    <span className="shrink-0">{d ? `${Number(r.ore).toFixed(2)} h → ${Number(String(d.ore).replace(",", ".")).toFixed(2)} h` : "rimossa"}</span>
                   </div>
                 );
               })}

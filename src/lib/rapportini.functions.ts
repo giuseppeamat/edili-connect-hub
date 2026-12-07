@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { validaRigheLavorazione } from "@/lib/rapportini-lavorazioni";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { mapServerError } from "@/lib/server-error-mapper";
 
@@ -503,6 +504,8 @@ export const cancelRapportino = createServerFn({ method: "POST" })
 // CORREZIONE RAPPORTINO + ANTEPRIMA COSTI + STORICO MODIFICHE (Blocco F1)
 // ─────────────────────────────────────────────────────────────────────────────
 const rigaPersonaleCorreggiSchema = z.object({
+  id: uuid.nullable().optional(),
+  lavorazione_id: uuid.nullable().optional(),
   membro_id: uuid,
   ore: z.number().positive().max(24),
   nota: z.string().max(500).nullable().optional(),
@@ -528,7 +531,7 @@ const correggiSchema = z
     descrizione_lavori: z.string().trim().min(1, "Descrizione lavori obbligatoria").max(2000).nullable().optional(),
     note: z.string().max(4000).nullable().optional(),
     clear_note: z.boolean().optional(),
-    righe_personale: z.array(rigaPersonaleCorreggiSchema).max(50).nullable().optional(),
+    righe_personale: z.array(rigaPersonaleCorreggiSchema).max(200).nullable().optional(),
     motivo: z.string().max(1000).nullable().optional(),
   })
   .superRefine((v, ctx) => {
@@ -551,27 +554,9 @@ const correggiSchema = z
         });
       }
     }
-    if (v.righe_personale) {
-      const seen = new Set<string>();
-      let tot = 0;
-      for (const r of v.righe_personale) {
-        if (seen.has(r.membro_id)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: "La stessa persona è stata inserita due volte",
-            path: ["righe_personale"],
-          });
-        }
-        seen.add(r.membro_id);
-        tot += r.ore;
-      }
-      if (tot > MAX_ORE_TESTATA) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `Ore totali oltre il massimo consentito (${MAX_ORE_TESTATA})`,
-          path: ["righe_personale"],
-        });
-      }
+    if (v.righe_personale && v.righe_personale.length > 0) {
+      const err = validaRigheLavorazione(v.righe_personale);
+      if (err) ctx.addIssue({ code: z.ZodIssueCode.custom, message: err, path: ["righe_personale"] });
     }
   });
 
@@ -602,6 +587,8 @@ export const correggiRapportino = createServerFn({ method: "POST" })
         _righe_personale:
           data.righe_personale != null
             ? data.righe_personale.map((r) => ({
+                id: r.id ?? null,
+                lavorazione_id: r.lavorazione_id ?? null,
                 membro_id: r.membro_id,
                 ore: r.ore,
                 nota: r.nota?.trim() ? r.nota.trim() : null,
@@ -636,7 +623,7 @@ export const previewCorreggiRapportino = createServerFn({ method: "POST" })
         id: uuid,
         new_data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
         righe_personale: z
-          .array(z.object({ membro_id: uuid, ore: z.number().positive().max(24) }))
+          .array(z.object({ id: uuid.nullable().optional(), lavorazione_id: uuid.nullable().optional(), membro_id: uuid, ore: z.number().positive().max(24) }))
           .max(50)
           .nullable()
           .optional(),

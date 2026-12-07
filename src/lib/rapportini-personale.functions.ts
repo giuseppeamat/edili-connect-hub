@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { mapServerError } from "@/lib/server-error-mapper";
+import { validaRigheLavorazione } from "@/lib/rapportini-lavorazioni";
 
 /**
  * Personale multiplo nei rapportini.
@@ -27,7 +28,24 @@ export const getRapportinoPersonale = createServerFn({ method: "POST" })
     }
   });
 
+export const getLavorazioniCommessa = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ commessa_id: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    try {
+      const { data: rows, error } = await context.supabase.rpc("get_lavorazioni_commessa" as any, {
+        _commessa_id: data.commessa_id,
+      });
+      if (error) throw error;
+      return (rows ?? []) as any[];
+    } catch (e) {
+      throw new Error(mapServerError(e));
+    }
+  });
+
 const rigaSchema = z.object({
+  id: uuid.nullable().optional(),
+  lavorazione_id: uuid.nullable().optional(),
   membro_id: uuid,
   ore: z.number().positive().max(24),
   nota: z.string().max(500).nullable().optional(),
@@ -40,21 +58,12 @@ export const saveRapportinoPersonale = createServerFn({ method: "POST" })
     z
       .object({
         rapportino_id: uuid,
-        righe: z.array(rigaSchema).max(50),
+        righe: z.array(rigaSchema).max(200),
         allow_recalc: z.boolean().optional(),
       })
       .superRefine((v, ctx) => {
-        const seen = new Set<string>();
-        for (const r of v.righe) {
-          if (seen.has(r.membro_id)) {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              message: "La stessa persona è stata inserita due volte",
-              path: ["righe"],
-            });
-          }
-          seen.add(r.membro_id);
-        }
+        const err = validaRigheLavorazione(v.righe);
+        if (err && v.righe.length > 0) ctx.addIssue({ code: z.ZodIssueCode.custom, message: err, path: ["righe"] });
       })
       .parse(d),
   )
@@ -63,6 +72,8 @@ export const saveRapportinoPersonale = createServerFn({ method: "POST" })
       const { data: res, error } = await context.supabase.rpc("save_rapportino_personale" as any, {
         _rapportino_id: data.rapportino_id,
         _righe: data.righe.map((r) => ({
+          id: r.id ?? null,
+          lavorazione_id: r.lavorazione_id ?? null,
           membro_id: r.membro_id,
           ore: r.ore,
           nota: r.nota ?? null,

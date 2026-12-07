@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,12 +20,14 @@ import {
   previewCorreggiRapportino,
 } from "@/lib/rapportini.functions";
 import { listAssignableMembers } from "@/lib/organization-members.functions";
-import { getRapportinoPersonale } from "@/lib/rapportini-personale.functions";
-import { validaRighe, type RigaPersonale } from "@/lib/rapportini-personale";
+import { getRapportinoPersonale, getLavorazioniCommessa } from "@/lib/rapportini-personale.functions";
+import { type RigaPersonale } from "@/lib/rapportini-personale";
+import { validaRigheLavorazione, type Lavorazione } from "@/lib/rapportini-lavorazioni";
+import { RigheLavorazioneEditor, draftDaRiga, payloadRiga, type DraftRiga } from "@/components/rapportini/righe-lavorazione-editor";
 import { formatMeseCompetenza, type PreviewCorreggiResult } from "@/lib/rapportini-modifiche";
 import { eur } from "@/lib/format";
 
-type DraftPersonale = { membro_id: string; ore: string; mansione: string; nota: string };
+type DraftPersonale = DraftRiga;
 
 function trimTime(t: string | null | undefined): string {
   if (!t) return "";
@@ -51,6 +53,7 @@ export function ModificaRapportinoDialog({
   const personaleFn = useServerFn(getRapportinoPersonale);
   const previewFn = useServerFn(previewCorreggiRapportino);
   const saveFn = useServerFn(correggiRapportino);
+  const lavorazioniFn = useServerFn(getLavorazioniCommessa);
 
   const tomorrowIso = useMemo(() => {
     const d = new Date();
@@ -95,6 +98,11 @@ export function ModificaRapportinoDialog({
     queryFn: async () => await membriFn(),
     enabled: open,
   });
+  const { data: lavorazioni = [] } = useQuery({
+    queryKey: ["commessa", commessaId, "lavorazioni"],
+    queryFn: async () => (await lavorazioniFn({ data: { commessa_id: commessaId } })) as Lavorazione[],
+    enabled: open && !!commessaId,
+  });
   const { data: righeEsistenti = [], isFetched: righeLoaded } = useQuery({
     queryKey: [...rapportiniKeys.detail(rapportino.id), "personale"],
     queryFn: async () => (await personaleFn({ data: { rapportino_id: rapportino.id } })) as RigaPersonale[],
@@ -125,25 +133,20 @@ export function ModificaRapportinoDialog({
       (r) => !r.annullato_at && r.stato_contabilizzazione !== "annullato",
     );
     setPersonale(
-      attive.map((r) => ({
-        membro_id: r.membro_id,
-        ore: String(Number(r.ore ?? 0)),
-        mansione: r.mansione ?? "",
-        nota: r.nota ?? "",
-      })),
+      attive.map(draftDaRiga),
     );
     setPersonaleInit(true);
   }, [open, righeLoaded, righeEsistenti, personaleInit]);
 
   const personaleValidForPreview = useMemo(() => {
     const valid = personale
-      .filter((p) => p.membro_id && Number(p.ore) > 0 && Number(p.ore) <= 24)
-      .map((p) => ({ membro_id: p.membro_id, ore: Number(p.ore) }));
-    const seen = new Set<string>();
-    return valid.filter((p) => (seen.has(p.membro_id) ? false : (seen.add(p.membro_id), true)));
+      .map(payloadRiga)
+      .filter((p) => p.membro_id && p.ore > 0 && p.ore <= 24)
+      .map((p) => ({ id: p.id, membro_id: p.membro_id, ore: p.ore, lavorazione_id: p.lavorazione_id }));
+    return valid;
   }, [personale]);
 
-  const orePersonale = personale.reduce((s, p) => s + (Number(p.ore) || 0), 0);
+  const orePersonale = personale.reduce((s, p) => s + (payloadRiga(p).ore || 0), 0);
   const oreEffettive = personale.length > 0 ? orePersonale : Number(oreValue.replace(",", ".") || "0");
   const isDateValid = /^\d{4}-\d{2}-\d{2}$/.test(dataValue) && dataValue <= tomorrowIso;
 
@@ -167,10 +170,11 @@ export function ModificaRapportinoDialog({
     enabled: open && canViewEcon && rapportino.stato === "approvato" && isDateValid && personaleInit,
   });
 
-  const membriUsati = new Set(personale.map((p) => p.membro_id));
-  const personaleError = personale.length
-    ? validaRighe(personale.map((p) => ({ membro_id: p.membro_id, ore: Number(p.ore) })))
-    : null;
+  const nomeDi = (id: string) => {
+    const m = (membri as any[]).find((x) => x.id === id);
+    return m ? [m.nome, m.cognome].filter(Boolean).join(" ") : "Una persona";
+  };
+  const personaleError = personale.length ? validaRigheLavorazione(personale.map(payloadRiga), nomeDi) : null;
 
   const save = useMutation({
     mutationFn: async () =>
@@ -193,12 +197,7 @@ export function ModificaRapportinoDialog({
           descrizione_lavori: descrizione.trim(),
           note: noteVal.trim() || null,
           clear_note: !noteVal.trim(),
-          righe_personale: personale.map((p) => ({
-            membro_id: p.membro_id,
-            ore: Number(p.ore),
-            mansione: p.mansione.trim() || null,
-            nota: p.nota.trim() || null,
-          })),
+          righe_personale: personale.map(payloadRiga),
           motivo: motivo.trim() || null,
         },
       }),
@@ -277,7 +276,7 @@ export function ModificaRapportinoDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Modifica rapportino</DialogTitle>
         </DialogHeader>
@@ -302,6 +301,7 @@ export function ModificaRapportinoDialog({
                 value={commessaId}
                 onValueChange={(v) => {
                   setCommessaId(v);
+                  if (v !== commessaId) setPersonale((arr) => arr.map((p) => ({ ...p, lavorazione_id: null, lavorazione_label: null })));
                   setCantiereId(undefined);
                   setFaseId(undefined);
                 }}
@@ -373,20 +373,12 @@ export function ModificaRapportinoDialog({
               <div>
                 <Label>Personale e ore</Label>
                 <p className="text-xs text-muted-foreground">
-                  Totale: {oreEffettive.toFixed(2)} h{personale.length > 0 ? ` · ${personale.length} persone` : ""}
+                  Totale: {oreEffettive.toFixed(2)} h{personale.length > 0 ? ` · ${new Set(personale.map((p) => p.membro_id).filter(Boolean)).size} persone · ${personale.length} righe` : ""}
                 </p>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setPersonale((arr) => [...arr, { membro_id: "", ore: "8", mansione: "", nota: "" }])}
-              >
-                <Plus className="h-4 w-4 mr-1" /> Aggiungi persona
-              </Button>
             </div>
 
-            {personale.length === 0 ? (
+            {personale.length === 0 && (
               <div className="max-w-xs">
                 <Label className="text-xs">Ore complessive *</Label>
                 <Input
@@ -398,67 +390,10 @@ export function ModificaRapportinoDialog({
                   onChange={(e) => setOreValue(e.target.value)}
                 />
               </div>
-            ) : (
+            )}
+            {(
               <div className="space-y-2">
-                {personale.map((p, i) => (
-                  <div key={`${p.membro_id || "new"}-${i}`} className="grid gap-2 sm:grid-cols-12 items-end">
-                    <div className="sm:col-span-5">
-                      <Label className="text-xs">Persona</Label>
-                      <Select
-                        value={p.membro_id || undefined}
-                        onValueChange={(v) =>
-                          setPersonale((arr) => arr.map((x, j) => (j === i ? { ...x, membro_id: v } : x)))
-                        }
-                      >
-                        <SelectTrigger><SelectValue placeholder="Seleziona persona" /></SelectTrigger>
-                        <SelectContent>
-                          {(membri as any[])
-                            .filter((m) => m.id === p.membro_id || !membriUsati.has(m.id))
-                            .map((m) => (
-                              <SelectItem key={m.id} value={m.id}>
-                                {[m.nome, m.cognome].filter(Boolean).join(" ")}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="sm:col-span-2">
-                      <Label className="text-xs">Ore</Label>
-                      <Input
-                        type="number"
-                        min="0.5"
-                        max="24"
-                        step="0.5"
-                        value={p.ore}
-                        onChange={(e) =>
-                          setPersonale((arr) => arr.map((x, j) => (j === i ? { ...x, ore: e.target.value } : x)))
-                        }
-                      />
-                    </div>
-                    <div className="sm:col-span-4">
-                      <Label className="text-xs">Mansione</Label>
-                      <Input
-                        value={p.mansione}
-                        maxLength={100}
-                        placeholder="Facoltativa"
-                        onChange={(e) =>
-                          setPersonale((arr) => arr.map((x, j) => (j === i ? { ...x, mansione: e.target.value } : x)))
-                        }
-                      />
-                    </div>
-                    <div className="sm:col-span-1 flex justify-end">
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        aria-label="Rimuovi persona"
-                        onClick={() => setPersonale((arr) => arr.filter((_, j) => j !== i))}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
+                <RigheLavorazioneEditor righe={personale} onChange={setPersonale} membri={membri as any[]} lavorazioni={lavorazioni} />
                 {personaleError && <p className="text-xs text-destructive">{personaleError}</p>}
               </div>
             )}

@@ -19,6 +19,8 @@ export type RigaPersonaleInput = {
 
 export type RigaPersonale = {
   id: string;
+  lavorazione_id?: string | null;
+  lavorazione_label?: string | null;
   membro_id: string;
   membro_nome: string;
   membro_qualifica?: string | null;
@@ -80,7 +82,7 @@ export function totaliPersonale(righe: RigaPersonale[]): TotaliPersonale {
     .filter((r) => r.stato_contabilizzazione === "contabilizzato")
     .reduce((s, r) => s + Number(r.costo_congelato ?? 0), 0);
   return {
-    persone: attive.length,
+    persone: new Set(attive.map((r) => r.membro_id)).size,
     ore_totali: Math.round(ore * 100) / 100,
     costo_totale: Math.round(costo * 100) / 100,
     contabilizzate: attive.filter((r) => r.stato_contabilizzazione === "contabilizzato").length,

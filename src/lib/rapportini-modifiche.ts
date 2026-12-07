@@ -4,6 +4,10 @@
  */
 
 export type SnapshotPersonaleRow = {
+  /** Presente negli snapshot da C1 in poi: identifica la riga persona–ore–lavorazione. */
+  riga_id?: string | null;
+  lavorazione_id?: string | null;
+  lavorazione_label?: string | null;
   membro_id: string;
   membro_nome: string;
   ore: number;
@@ -84,6 +88,10 @@ export type DiffItem = {
   kind: "campo" | "personale" | "economico";
   testo: string;
 };
+
+function troncaLav(s: string, max = 60): string {
+  return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;
+}
 
 function formatOre(v: number | string | null | undefined): string {
   const n = Number(v ?? 0);
@@ -222,17 +230,29 @@ export function formatDiffModifica(
   // 4. Personale (aggiunti, rimossi, ore/mansione/nota modificate)
   const pPers = p.personale ?? [];
   const dPers = d.personale ?? [];
-  const pMap = new Map(pPers.map((r) => [r.membro_id, r]));
-  const dMap = new Map(dPers.map((r) => [r.membro_id, r]));
+  const chiave = (r: SnapshotPersonaleRow) => r.riga_id ?? r.membro_id;
+  const lav = (r: SnapshotPersonaleRow) => cleanStr(r.lavorazione_label) || "non attribuito";
+  const conLav = (r: SnapshotPersonaleRow, nome: string) =>
+    r.riga_id || r.lavorazione_label ? `${nome} · ${troncaLav(lav(r))}` : nome;
+  const pMap = new Map(pPers.map((r) => [chiave(r), r]));
+  const dMap = new Map(dPers.map((r) => [chiave(r), r]));
   let hasPersDiff = false;
 
   for (const row of dPers) {
-    const prev = pMap.get(row.membro_id);
-    const nome = cleanStr(row.membro_nome) || "Persona";
+    const prev = pMap.get(chiave(row));
+    const nomeBase = cleanStr(row.membro_nome) || "Persona";
+    const nome = conLav(row, nomeBase);
     if (!prev) {
       hasPersDiff = true;
       items.push({ kind: "personale", testo: `Aggiunto ${nome} ${formatOre(row.ore)}` });
     } else {
+      if ((prev.lavorazione_id ?? null) !== (row.lavorazione_id ?? null) || lav(prev) !== lav(row)) {
+        hasPersDiff = true;
+        items.push({
+          kind: "personale",
+          testo: `${nomeBase} (lavorazione): ${troncaLav(lav(prev))} → ${troncaLav(lav(row))}`,
+        });
+      }
       const prevOre = Number(prev.ore ?? 0);
       const nextOre = Number(row.ore ?? 0);
       if (prevOre !== nextOre) {
@@ -258,9 +278,9 @@ export function formatDiffModifica(
   }
 
   for (const prev of pPers) {
-    if (!dMap.has(prev.membro_id)) {
+    if (!dMap.has(chiave(prev))) {
       hasPersDiff = true;
-      const nome = cleanStr(prev.membro_nome) || "Persona";
+      const nome = conLav(prev, cleanStr(prev.membro_nome) || "Persona");
       items.push({ kind: "personale", testo: `Rimosso ${nome} ${formatOre(prev.ore)}` });
     }
   }
