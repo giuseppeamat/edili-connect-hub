@@ -3471,6 +3471,7 @@ export type Database = {
           created_at: string
           fase_id: string | null
           id: string
+          lavorazione_id: string | null
           membro_id: string | null
           motivo_storno: string | null
           ore: number
@@ -3497,6 +3498,7 @@ export type Database = {
           created_at?: string
           fase_id?: string | null
           id?: string
+          lavorazione_id?: string | null
           membro_id?: string | null
           motivo_storno?: string | null
           ore: number
@@ -3522,6 +3524,7 @@ export type Database = {
           created_at?: string
           fase_id?: string | null
           id?: string
+          lavorazione_id?: string | null
           membro_id?: string | null
           motivo_storno?: string | null
           ore?: number
@@ -3541,6 +3544,13 @@ export type Database = {
             columns: ["costo_orario_id"]
             isOneToOne: false
             referencedRelation: "personale_costi_orari"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rapportini_costi_lavorazione_id_fkey"
+            columns: ["lavorazione_id"]
+            isOneToOne: false
+            referencedRelation: "commessa_budget_voci"
             referencedColumns: ["id"]
           },
           {
@@ -3679,6 +3689,7 @@ export type Database = {
           created_by: string | null
           errore_contabilizzazione: string | null
           id: string
+          lavorazione_id: string | null
           mansione: string | null
           membro_id: string
           nota: string | null
@@ -3700,6 +3711,7 @@ export type Database = {
           created_by?: string | null
           errore_contabilizzazione?: string | null
           id?: string
+          lavorazione_id?: string | null
           mansione?: string | null
           membro_id: string
           nota?: string | null
@@ -3720,6 +3732,7 @@ export type Database = {
           created_by?: string | null
           errore_contabilizzazione?: string | null
           id?: string
+          lavorazione_id?: string | null
           mansione?: string | null
           membro_id?: string
           nota?: string | null
@@ -3733,6 +3746,13 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "rapportini_personale_lavorazione_id_fkey"
+            columns: ["lavorazione_id"]
+            isOneToOne: false
+            referencedRelation: "commessa_budget_voci"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "rapportini_personale_organization_id_fkey"
             columns: ["organization_id"]
@@ -4197,6 +4217,7 @@ export type Database = {
         Returns: string
       }
       _costo_orario_medio: { Args: { _org: string }; Returns: number }
+      _lavorazione_label: { Args: { _id: string }; Returns: string }
       _log_audit: {
         Args: {
           _action: string
@@ -4322,7 +4343,24 @@ export type Database = {
         }
         Returns: string
       }
+      _rp_apply_righe: {
+        Args: {
+          _allow_recalc: boolean
+          _motivo: string
+          _org: string
+          _rap_id: string
+          _righe: Json
+        }
+        Returns: number
+      }
       _rp_can_see_costs: { Args: { _org: string }; Returns: boolean }
+      _rp_valida_righe: {
+        Args: { _org: string; _righe: Json }
+        Returns: {
+          n: number
+          ore_tot: number
+        }[]
+      }
       _storna_riga_personale: {
         Args: { _annulla?: boolean; _motivo: string; _riga_id: string }
         Returns: undefined
@@ -4877,6 +4915,21 @@ export type Database = {
           righe: number
         }[]
       }
+      get_lavorazioni_commessa: {
+        Args: { _commessa_id: string }
+        Returns: {
+          codice: string
+          descrizione: string
+          id: string
+          macrovoce: string
+          macrovoce_posizione: number
+          ore_previste: number
+          preventivo_voce_id: string
+          quantita: number
+          unita_misura: string
+          voce_ordine: number
+        }[]
+      }
       get_materiali_prezzi: {
         Args: {
           _fornitore_id: string
@@ -4941,6 +4994,8 @@ export type Database = {
           costo_congelato: number
           errore_contabilizzazione: string
           id: string
+          lavorazione_id: string
+          lavorazione_label: string
           mansione: string
           membro_id: string
           membro_nome: string

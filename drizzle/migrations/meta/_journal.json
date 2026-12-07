@@ -78,6 +78,13 @@
       "when": 1796665945570,
       "tag": "0010_budget_unicita_per_categoria_previsti",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796668226581,
+      "tag": "0011_rapportini_ore_per_lavorazione",
+      "breakpoints": true
     }
   ]
 }
