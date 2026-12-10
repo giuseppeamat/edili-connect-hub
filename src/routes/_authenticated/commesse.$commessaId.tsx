@@ -16,11 +16,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ArrowLeft, Lock, Archive, MoreHorizontal, MapPin, Calendar, UserRound, Plus, AlertTriangle, Users, FileText, ClipboardList, History, Home, ListChecks, Wallet } from "lucide-react";
+import { ArrowLeft, Lock, Archive, MoreHorizontal, MapPin, Calendar, UserRound, Plus, AlertTriangle, Users, FileText, ClipboardList, History, Home, ListChecks, Wallet, Gauge } from "lucide-react";
 import { BudgetTab } from "@/components/commesse/budget-tab";
 import { CostiExtraCard } from "@/components/commesse/costi-extra-card";
 import { FasiTab, ManualCommessaProgressDialog } from "@/components/commesse/fasi-tab";
 import { CommessaRapportiniTab } from "@/components/commesse/rapportini-tab";
+import { LavorazioniTab } from "@/components/commesse/lavorazioni-tab";
 import { Progress } from "@/components/ui/progress";
 import { eur, dateIt } from "@/lib/format";
 import { useCurrentUser } from "@/hooks/use-current-user";
@@ -144,6 +145,7 @@ function CommessaDetailPage() {
           <TabsTrigger value="fasi" className="shrink-0 whitespace-nowrap"><ListChecks className="h-4 w-4 mr-1" />Fasi</TabsTrigger>
           <TabsTrigger value="cantieri" className="shrink-0 whitespace-nowrap"><MapPin className="h-4 w-4 mr-1" />Cantieri</TabsTrigger>
           <TabsTrigger value="team" className="shrink-0 whitespace-nowrap"><Users className="h-4 w-4 mr-1" />Team</TabsTrigger>
+          <TabsTrigger value="lavorazioni" className="shrink-0 whitespace-nowrap"><Gauge className="h-4 w-4 mr-1" />Lavorazioni</TabsTrigger>
           <TabsTrigger value="rapportini" className="shrink-0 whitespace-nowrap"><ClipboardList className="h-4 w-4 mr-1" />Rapportini</TabsTrigger>
           <TabsTrigger value="documenti" className="shrink-0 whitespace-nowrap"><FileText className="h-4 w-4 mr-1" />Documenti</TabsTrigger>
           {user.canViewCommessaBudget && (
@@ -172,6 +174,9 @@ function CommessaDetailPage() {
         </TabsContent>
         <TabsContent value="team">
           <TeamTab commessa={c} canManage={canEditCommesse || (user.has("responsabile_commessa") && c.responsabile_id === user.userId)} />
+        </TabsContent>
+        <TabsContent value="lavorazioni">
+          <LavorazioniTab commessaId={c.id} />
         </TabsContent>
         <TabsContent value="rapportini">
           <CommessaRapportiniTab

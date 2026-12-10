@@ -591,6 +591,8 @@ export type Database = {
           categoria: string
           codice: string | null
           commessa_id: string
+          completata_at: string | null
+          completata_by: string | null
           costo_residuo_stimato: number
           created_at: string
           created_by: string | null
@@ -624,6 +626,8 @@ export type Database = {
           categoria: string
           codice?: string | null
           commessa_id: string
+          completata_at?: string | null
+          completata_by?: string | null
           costo_residuo_stimato?: number
           created_at?: string
           created_by?: string | null
@@ -656,6 +660,8 @@ export type Database = {
           categoria?: string
           codice?: string | null
           commessa_id?: string
+          completata_at?: string | null
+          completata_by?: string | null
           costo_residuo_stimato?: number
           created_at?: string
           created_by?: string | null
@@ -4218,6 +4224,7 @@ export type Database = {
         Args: { _action: string; _entity_id: string; _meta: Json; _org: string }
         Returns: undefined
       }
+      _consuntivo_assert: { Args: { _commessa_id: string }; Returns: string }
       _contabilizza_riga_personale: {
         Args: { _riga_id: string }
         Returns: string
@@ -4442,6 +4449,8 @@ export type Database = {
           categoria: string
           codice: string | null
           commessa_id: string
+          completata_at: string | null
+          completata_by: string | null
           costo_residuo_stimato: number
           created_at: string
           created_by: string | null
@@ -4672,6 +4681,8 @@ export type Database = {
           categoria: string
           codice: string | null
           commessa_id: string
+          completata_at: string | null
+          completata_by: string | null
           costo_residuo_stimato: number
           created_at: string
           created_by: string | null
@@ -4870,6 +4881,14 @@ export type Database = {
         Returns: Json
       }
       get_commessa_costi_extra: {
+        Args: { _commessa_id: string }
+        Returns: Json
+      }
+      get_consuntivo_lavorazione_dettaglio: {
+        Args: { _commessa_id: string; _preventivo_voce_id: string }
+        Returns: Json
+      }
+      get_consuntivo_lavorazioni: {
         Args: { _commessa_id: string }
         Returns: Json
       }
@@ -5212,6 +5231,8 @@ export type Database = {
           categoria: string
           codice: string | null
           commessa_id: string
+          completata_at: string | null
+          completata_by: string | null
           costo_residuo_stimato: number
           created_at: string
           created_by: string | null
@@ -5441,6 +5462,14 @@ export type Database = {
         }
         Returns: string
       }
+      set_lavorazione_completata: {
+        Args: {
+          _commessa_id: string
+          _completata: boolean
+          _preventivo_voce_id: string
+        }
+        Returns: number
+      }
       set_organization_member_access: {
         Args: {
           _id: string
@@ -5485,6 +5514,8 @@ export type Database = {
           categoria: string
           codice: string | null
           commessa_id: string
+          completata_at: string | null
+          completata_by: string | null
           costo_residuo_stimato: number
           created_at: string
           created_by: string | null
