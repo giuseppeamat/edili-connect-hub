@@ -109,14 +109,14 @@ function RapportiniPage() {
       />
 
       <Card className="mb-4 p-4">
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
-          <div>
-            <Label className="text-xs">Da</Label>
-            <Input type="date" value={filters.from ?? ""} onChange={(e) => setFilters((f) => ({ ...f, from: e.target.value || null }))} />
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-3 [&>div]:min-w-0">
+          <div className="col-span-2 sm:col-span-1">
+            <Label htmlFor="rapportini-from" className="text-xs">Da</Label>
+            <Input id="rapportini-from" className="block min-w-0 max-w-full appearance-none" type="date" value={filters.from ?? ""} onChange={(e) => setFilters((f) => ({ ...f, from: e.target.value || null }))} />
           </div>
-          <div>
-            <Label className="text-xs">A</Label>
-            <Input type="date" value={filters.to ?? ""} onChange={(e) => setFilters((f) => ({ ...f, to: e.target.value || null }))} />
+          <div className="col-span-2 sm:col-span-1">
+            <Label htmlFor="rapportini-to" className="text-xs">A</Label>
+            <Input id="rapportini-to" className="block min-w-0 max-w-full appearance-none" type="date" value={filters.to ?? ""} onChange={(e) => setFilters((f) => ({ ...f, to: e.target.value || null }))} />
           </div>
           <div>
             <Label className="text-xs">Commessa</Label>
