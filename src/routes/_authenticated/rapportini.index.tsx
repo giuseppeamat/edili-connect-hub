@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
@@ -23,6 +23,7 @@ import { STATO_LABEL } from "@/lib/rapportini.permissions";
 import { oreAnomale, LIMITE_ORE_PERSONA } from "@/lib/rapportini-personale";
 import { z } from "zod";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 const searchSchema = z.object({
   stato: fallback(z.string(), "").default(""),
@@ -34,6 +35,10 @@ export const Route = createFileRoute("/_authenticated/rapportini/")({
     meta: [
       { title: "Rapportini — CantiereOS" },
       { name: "description", content: "Rapportini giornalieri dei dipendenti in cantiere." },
+      { property: "og:title", content: "Rapportini — CantiereOS" },
+      { property: "og:description", content: "Rapportini giornalieri delle squadre e ore per lavorazione." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: RapportiniPage,
@@ -46,6 +51,8 @@ function fullName(r: any) {
 }
 
 function RapportiniPage() {
+  const mobile = useIsMobile();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const { stato: statoParam } = Route.useSearch();
   const [open, setOpen] = useState(false);
@@ -88,7 +95,7 @@ function RapportiniPage() {
       <PageHeader
         title="Rapportini"
         description={`${(items as any[]).length} rapportini · ${totalOre.toFixed(1)} ore totali`}
-        actions={
+        actions={mobile ? <Button className="min-h-11" onClick={() => navigate({to:"/rapportini/mobile",search:{}})}><Plus className="mr-1 h-4 w-4"/>Nuovo rapportino</Button> :
           <Dialog open={open} onOpenChange={setOpen}>
             <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" />Nuovo rapportino</Button>
             <NewRapportinoDialog

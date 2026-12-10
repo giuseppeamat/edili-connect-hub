@@ -38,6 +38,7 @@ import { Route as AuthenticatedPreventiviIndexRouteImport } from './routes/_auth
 import { Route as AuthenticatedPreventiviIdRouteImport } from './routes/_authenticated/preventivi.$id'
 import { Route as AuthenticatedRapportiniIndexRouteImport } from './routes/_authenticated/rapportini.index'
 import { Route as AuthenticatedRapportiniRapportinoIdRouteImport } from './routes/_authenticated/rapportini.$rapportinoId'
+import { Route as AuthenticatedRapportiniMobileRouteImport } from './routes/_authenticated/rapportini.mobile'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -200,6 +201,12 @@ const AuthenticatedRapportiniRapportinoIdRoute =
     path: '/$rapportinoId',
     getParentRoute: () => AuthenticatedRapportiniRoute,
   } as any)
+const AuthenticatedRapportiniMobileRoute =
+  AuthenticatedRapportiniMobileRouteImport.update({
+    id: '/mobile',
+    path: '/mobile',
+    getParentRoute: () => AuthenticatedRapportiniRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -225,6 +232,7 @@ export interface FileRoutesByFullPath {
   '/documenti/bolle': typeof AuthenticatedDocumentiBolleRoute
   '/preventivi/$id': typeof AuthenticatedPreventiviIdRoute
   '/rapportini/$rapportinoId': typeof AuthenticatedRapportiniRapportinoIdRoute
+  '/rapportini/mobile': typeof AuthenticatedRapportiniMobileRoute
   '/clienti/': typeof AuthenticatedClientiIndexRoute
   '/commesse/': typeof AuthenticatedCommesseIndexRoute
   '/documenti/': typeof AuthenticatedDocumentiIndexRoute
@@ -253,6 +261,7 @@ export interface FileRoutesByTo {
   '/documenti/bolle': typeof AuthenticatedDocumentiBolleRoute
   '/preventivi/$id': typeof AuthenticatedPreventiviIdRoute
   '/rapportini/$rapportinoId': typeof AuthenticatedRapportiniRapportinoIdRoute
+  '/rapportini/mobile': typeof AuthenticatedRapportiniMobileRoute
   '/clienti': typeof AuthenticatedClientiIndexRoute
   '/commesse': typeof AuthenticatedCommesseIndexRoute
   '/documenti': typeof AuthenticatedDocumentiIndexRoute
@@ -285,6 +294,7 @@ export interface FileRoutesById {
   '/_authenticated/documenti/bolle': typeof AuthenticatedDocumentiBolleRoute
   '/_authenticated/preventivi/$id': typeof AuthenticatedPreventiviIdRoute
   '/_authenticated/rapportini/$rapportinoId': typeof AuthenticatedRapportiniRapportinoIdRoute
+  '/_authenticated/rapportini/mobile': typeof AuthenticatedRapportiniMobileRoute
   '/_authenticated/clienti/': typeof AuthenticatedClientiIndexRoute
   '/_authenticated/commesse/': typeof AuthenticatedCommesseIndexRoute
   '/_authenticated/documenti/': typeof AuthenticatedDocumentiIndexRoute
@@ -317,6 +327,7 @@ export interface FileRouteTypes {
     | '/documenti/bolle'
     | '/preventivi/$id'
     | '/rapportini/$rapportinoId'
+    | '/rapportini/mobile'
     | '/clienti/'
     | '/commesse/'
     | '/documenti/'
@@ -345,6 +356,7 @@ export interface FileRouteTypes {
     | '/documenti/bolle'
     | '/preventivi/$id'
     | '/rapportini/$rapportinoId'
+    | '/rapportini/mobile'
     | '/clienti'
     | '/commesse'
     | '/documenti'
@@ -376,6 +388,7 @@ export interface FileRouteTypes {
     | '/_authenticated/documenti/bolle'
     | '/_authenticated/preventivi/$id'
     | '/_authenticated/rapportini/$rapportinoId'
+    | '/_authenticated/rapportini/mobile'
     | '/_authenticated/clienti/'
     | '/_authenticated/commesse/'
     | '/_authenticated/documenti/'
@@ -595,6 +608,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRapportiniRapportinoIdRouteImport
       parentRoute: typeof AuthenticatedRapportiniRoute
     }
+    '/_authenticated/rapportini/mobile': {
+      id: '/_authenticated/rapportini/mobile'
+      path: '/mobile'
+      fullPath: '/rapportini/mobile'
+      preLoaderRoute: typeof AuthenticatedRapportiniMobileRouteImport
+      parentRoute: typeof AuthenticatedRapportiniRoute
+    }
   }
 }
 
@@ -619,6 +639,7 @@ const AuthenticatedDocumentiRouteWithChildren =
 
 interface AuthenticatedRapportiniRouteChildren {
   AuthenticatedRapportiniRapportinoIdRoute: typeof AuthenticatedRapportiniRapportinoIdRoute
+  AuthenticatedRapportiniMobileRoute: typeof AuthenticatedRapportiniMobileRoute
   AuthenticatedRapportiniIndexRoute: typeof AuthenticatedRapportiniIndexRoute
 }
 
@@ -626,6 +647,7 @@ const AuthenticatedRapportiniRouteChildren: AuthenticatedRapportiniRouteChildren
   {
     AuthenticatedRapportiniRapportinoIdRoute:
       AuthenticatedRapportiniRapportinoIdRoute,
+    AuthenticatedRapportiniMobileRoute: AuthenticatedRapportiniMobileRoute,
     AuthenticatedRapportiniIndexRoute: AuthenticatedRapportiniIndexRoute,
   }
 

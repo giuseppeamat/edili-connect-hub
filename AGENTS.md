@@ -11,3 +11,5 @@
 
 - Rapportini: righe persona–ore–lavorazione (`rapportini_personale.lavorazione_id` → voce budget con `preventivo_voce_id`); il costo per lavorazione è in `rapportini_costi.lavorazione_id`, mentre `budget_voce_id` resta la voce mensile "Manodopera interna". Why: D/E sommano il reale per lavorazione senza duplicare i totali di budget.
 - Le RPC righe personale identificano le righe per `id` (fallback persona+lavorazione); limite 24 h per persona = somma righe, verificato da trigger differito. Why: la stessa persona può comparire su più righe.
+- The mobile rapportino flow uses allowlisted operational DTOs and one atomic draft RPC delegating completed edits to C1 correction/accounting; incomplete inputs persist in the existing report, not browser storage. Why: recovery and economic-field exclusion must hold at the server boundary.
+- Keep desktop rapportino presentation separate from the mobile flow; share C1 hour rules and the canonical work selector. Why: mobile ergonomics must not change desktop accounting or correction behavior.

@@ -3124,6 +3124,8 @@ export type Database = {
           id: string
           lavorazione: string | null
           membro_id: string | null
+          mobile_bozza: Json | null
+          mobile_bozza_at: string | null
           note: string | null
           ora_fine: string | null
           ora_inizio: string | null
@@ -3159,6 +3161,8 @@ export type Database = {
           id?: string
           lavorazione?: string | null
           membro_id?: string | null
+          mobile_bozza?: Json | null
+          mobile_bozza_at?: string | null
           note?: string | null
           ora_fine?: string | null
           ora_inizio?: string | null
@@ -3193,6 +3197,8 @@ export type Database = {
           id?: string
           lavorazione?: string | null
           membro_id?: string | null
+          mobile_bozza?: Json | null
+          mobile_bozza_at?: string | null
           note?: string | null
           ora_fine?: string | null
           ora_inizio?: string | null
@@ -4251,6 +4257,8 @@ export type Database = {
           id: string
           lavorazione: string | null
           membro_id: string | null
+          mobile_bozza: Json | null
+          mobile_bozza_at: string | null
           note: string | null
           ora_fine: string | null
           ora_inizio: string | null
@@ -4301,6 +4309,8 @@ export type Database = {
           id: string
           lavorazione: string | null
           membro_id: string | null
+          mobile_bozza: Json | null
+          mobile_bozza_at: string | null
           note: string | null
           ora_fine: string | null
           ora_inizio: string | null
@@ -4930,6 +4940,10 @@ export type Database = {
           voce_ordine: number
         }[]
       }
+      get_lavorazioni_commessa_mobile: {
+        Args: { _commessa_id: string }
+        Returns: Json
+      }
       get_materiali_prezzi: {
         Args: {
           _fornitore_id: string
@@ -4967,6 +4981,10 @@ export type Database = {
       get_rapportino_bolle: { Args: { _rapportino_id: string }; Returns: Json }
       get_rapportino_costi_riepilogo: {
         Args: { _rapportino_id: string }
+        Returns: Json
+      }
+      get_rapportino_mobile: {
+        Args: { _commessa_id?: string; _id?: string }
         Returns: Json
       }
       get_rapportino_modifiche: {
@@ -5366,6 +5384,18 @@ export type Database = {
       save_rapportino_bolla: {
         Args: { _bolla: Json; _rapportino_id: string; _righe: Json }
         Returns: string
+      }
+      save_rapportino_mobile: {
+        Args: {
+          _bozza: Json
+          _commessa_id: string
+          _data: string
+          _expected_updated_at?: string
+          _finalizza?: boolean
+          _id: string
+          _invia?: boolean
+        }
+        Returns: Json
       }
       save_rapportino_personale: {
         Args: { _allow_recalc?: boolean; _rapportino_id: string; _righe: Json }

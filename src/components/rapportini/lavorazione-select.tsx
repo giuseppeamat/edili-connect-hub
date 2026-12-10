@@ -22,6 +22,7 @@ export function LavorazioneSelect({
   disabled,
   id,
   className,
+  mobile = false,
 }: {
   lavorazioni: Lavorazione[];
   value: string | null;
@@ -30,11 +31,13 @@ export function LavorazioneSelect({
   disabled?: boolean;
   id?: string;
   className?: string;
+  mobile?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const gruppi = useMemo(() => raggruppaLavorazioni(lavorazioni), [lavorazioni]);
   const sel = value ? lavorazioni.find((l) => l.id === value) : undefined;
   const label = value ? (sel ? etichettaLavorazione(sel) : fallbackLabel || "Lavorazione") : NON_ATTRIBUITO;
+  const recenti = mobile ? [...lavorazioni].filter(l => l.ultimo_utilizzo).sort((a,b) => (b.ultimo_utilizzo ?? "").localeCompare(a.ultimo_utilizzo ?? "")).slice(0,5) : [];
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -60,6 +63,7 @@ export function LavorazioneSelect({
             <CommandEmpty>Nessuna lavorazione trovata.</CommandEmpty>
             <CommandGroup>
               <CommandItem
+                className={mobile ? "min-h-11" : undefined}
                 value={`__none__ ${NON_ATTRIBUITO}`}
                 onSelect={() => { onChange(null); setOpen(false); }}
               >
@@ -67,11 +71,18 @@ export function LavorazioneSelect({
                 {NON_ATTRIBUITO}
               </CommandItem>
             </CommandGroup>
+            {recenti.length > 0 && <CommandGroup heading="Usate di recente">
+              {recenti.map(l => <CommandItem key={`recent-${l.id}`} className="min-h-11" value={`recente ${l.id} ${l.codice ?? ""} ${l.descrizione}`} onSelect={() => {onChange(l.id);setOpen(false);}}>
+                <span className="min-w-0 flex-1 line-clamp-2">{etichettaLavorazione(l)}</span>
+                <span className="ml-2 shrink-0 text-xs text-muted-foreground">fatte {fmtOre(l.ore_fatte ?? 0)}</span>
+              </CommandItem>)}
+            </CommandGroup>}
             {gruppi.map((g) => (
               <CommandGroup key={g.macrovoce} heading={g.macrovoce}>
                 {g.voci.map((l) => (
                   <CommandItem
                     key={l.id}
+                    className={mobile ? "min-h-11" : undefined}
                     value={`${l.id} ${l.codice ?? ""} ${l.descrizione} ${l.macrovoce}`}
                     onSelect={() => { onChange(l.id); setOpen(false); }}
                   >
@@ -80,6 +91,7 @@ export function LavorazioneSelect({
                     {l.ore_previste != null && (
                       <span className="ml-2 shrink-0 text-xs text-muted-foreground">prev. {fmtOre(Number(l.ore_previste))}</span>
                     )}
+                    {mobile && <span className="ml-2 shrink-0 text-xs text-muted-foreground">fatte {fmtOre(l.ore_fatte ?? 0)}</span>}
                   </CommandItem>
                 ))}
               </CommandGroup>

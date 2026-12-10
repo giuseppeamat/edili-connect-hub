@@ -20,6 +20,8 @@ export type Lavorazione = {
   unita_misura?: string | null;
   quantita?: number | null;
   ore_previste?: number | null;
+  ore_fatte?: number;
+  ultimo_utilizzo?: string | null;
 };
 
 export type RigaLavorazione = {

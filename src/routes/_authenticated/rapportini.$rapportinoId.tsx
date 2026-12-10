@@ -30,12 +30,18 @@ import { rapportinoModificabile, bolleModificabili } from "@/lib/rapportini-extr
 
 import { useMutation } from "@tanstack/react-query";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { MobileRapportino } from "@/components/rapportini/mobile-rapportino";
 
 export const Route = createFileRoute("/_authenticated/rapportini/$rapportinoId")({
   head: () => ({
     meta: [
       { title: "Dettaglio rapportino — CantiereOS" },
       { name: "description", content: "Dettaglio del rapportino operativo." },
+      { property: "og:title", content: "Dettaglio rapportino — CantiereOS" },
+      { property: "og:description", content: "Presenze e ore per lavorazione nel rapportino operativo." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: RapportinoDetailPage,
@@ -57,6 +63,12 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function RapportinoDetailPage() {
+  const mobile = useIsMobile();
+  const { rapportinoId } = Route.useParams();
+  return mobile ? <MobileRapportino rapportinoId={rapportinoId} /> : <DesktopRapportinoDetailPage />;
+}
+
+function DesktopRapportinoDetailPage() {
   const { rapportinoId } = Route.useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();

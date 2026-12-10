@@ -85,6 +85,27 @@
       "when": 1796668226581,
       "tag": "0011_rapportini_ore_per_lavorazione",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796927536133,
+      "tag": "0012_rapportino_mobile_bozza_e_letture_operative",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796927815845,
+      "tag": "0013_rapportino_mobile_revisione_bozza",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796927870732,
+      "tag": "0014_rapportino_mobile_recupero_e_scope_letture",
+      "breakpoints": true
     }
   ]
 }
