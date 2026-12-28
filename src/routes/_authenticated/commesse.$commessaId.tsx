@@ -93,6 +93,8 @@ function CommessaDetailPage() {
     qc.invalidateQueries({ queryKey: ["cantieri", commessaId] });
     qc.invalidateQueries({ queryKey: ["commesse"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
+    qc.invalidateQueries({ queryKey: ["consuntivo-lavorazioni", commessaId] });
+    qc.invalidateQueries({ queryKey: ["audit-commessa", commessaId] });
   };
 
   if (detailQuery.isLoading) {
@@ -394,7 +396,7 @@ function PanoramicaTab({ d, canEdit, canAssignResp, onDone }: any) {
           </CardContent>
         </Card>
       )}
-      <EditCommessaDialog open={editOpen} onOpenChange={setEditOpen} commessa={c} onDone={onDone} />
+      <EditCommessaDialog open={editOpen} onOpenChange={setEditOpen} commessa={c} canEcon={d.canViewEconomics === true} onDone={onDone} />
       <SetResponsabileDialog open={respOpen} onOpenChange={setRespOpen} commessa={c} onDone={onDone} />
       <ManualCommessaProgressDialog
         open={manProgOpen}
@@ -407,16 +409,23 @@ function PanoramicaTab({ d, canEdit, canAssignResp, onDone }: any) {
 }
 
 
-function EditCommessaDialog({ open, onOpenChange, commessa, onDone }: any) {
+function EditCommessaDialog({ open, onOpenChange, commessa, canEcon, onDone }: any) {
   const updateFn = useServerFn(updateCommessa);
   const [saving, setSaving] = useState(false);
+  const contrattoIniziale = canEcon ? (commessa.importo_contratto ?? commessa.importo) : null;
+  const contrattoInizialeStr = contrattoIniziale === null || contrattoIniziale === undefined ? "" : String(Number(contrattoIniziale));
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault(); setSaving(true);
     try {
       const fd = new FormData(e.currentTarget);
       const g = (k: string) => (fd.get(k) as string) || "";
+      // L'importo del contratto viene inviato solo se è stato davvero cambiato.
+      const contrattoStr = g("importo_contratto").trim();
+      const contrattoToccato = canEcon && contrattoStr !== contrattoInizialeStr
+        && (contrattoStr === "" ? null : Number(contrattoStr)) !== (contrattoInizialeStr === "" ? null : Number(contrattoInizialeStr));
       await updateFn({ data: {
         id: commessa.id, expected_updated_at: commessa.updated_at,
+        ...(contrattoToccato ? { importo_contratto: contrattoStr === "" ? null : Number(contrattoStr) } : {}),
         titolo: g("titolo") || undefined,
         descrizione: g("descrizione") || null,
         tipologia: (g("tipologia") || undefined) as any,
@@ -441,6 +450,12 @@ function EditCommessaDialog({ open, onOpenChange, commessa, onDone }: any) {
             <div><Label>Inizio previsto</Label><Input type="date" name="data_inizio_prevista" defaultValue={commessa.data_inizio_prevista ?? ""} /></div>
             <div><Label>Fine prevista</Label><Input type="date" name="data_fine_prevista" defaultValue={commessa.data_fine_prevista ?? ""} /></div>
           </div>
+          {canEcon && (
+            <div>
+              <Label htmlFor="edit-importo-contratto">Importo contratto (IVA esclusa)</Label>
+              <Input id="edit-importo-contratto" name="importo_contratto" type="number" inputMode="decimal" step="0.01" min="0" defaultValue={contrattoInizialeStr} />
+            </div>
+          )}
           <div><Label>Indirizzo cantiere (legacy)</Label><Input name="indirizzo_cantiere" defaultValue={commessa.indirizzo_cantiere ?? ""} /></div>
           <div><Label>Descrizione</Label><Textarea name="descrizione" defaultValue={commessa.descrizione ?? ""} rows={2} /></div>
           <div><Label>Note interne</Label><Textarea name="note_interne" defaultValue={commessa.note_interne ?? ""} rows={2} /></div>
@@ -1039,7 +1054,13 @@ function summarizeAudit(r: any): string {
   const m = r.metadata ?? {};
   if (r.action === "commessa.state_changed") return `Da ${m.stato_precedente ?? "?"} a ${m.stato_nuovo ?? "?"}${m.motivazione ? ` — ${m.motivazione}` : ""}`;
   if (r.action === "commessa.responsabile_changed") return `Responsabile modificato`;
-  if (r.action === "commessa.updated") return `Campi: ${(m.campi ?? []).join(", ")}`;
+  if (r.action === "commessa.updated") {
+    const ic = m.importo_contratto;
+    const contratto = ic && typeof ic === "object"
+      ? `Importo contratto: ${ic.prima === null || ic.prima === undefined ? "—" : eur(ic.prima)} → ${ic.dopo === null || ic.dopo === undefined ? "—" : eur(ic.dopo)} · `
+      : "";
+    return `${contratto}Campi: ${(m.campi ?? []).join(", ")}`;
+  }
   if (r.action === "commessa.closed" || r.action === "commessa.archived" || r.action === "cantiere.archived") return m.motivazione ?? "";
   if (r.action === "cantiere.created") return `${m.codice ?? ""} — ${m.nome ?? ""}`;
   if (r.action === "commessa.member_added") return `${RUOLI_OP_LABEL[m.ruolo_operativo] ?? m.ruolo_operativo}`;

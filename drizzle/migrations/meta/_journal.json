@@ -120,6 +120,13 @@
       "when": 1798453551664,
       "tag": "0016_consuntivo_totale_da_contratto",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798454525526,
+      "tag": "0017_conversione_preventivo_imponibile_senza_iva",
+      "breakpoints": true
     }
   ]
 }

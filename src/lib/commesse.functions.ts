@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { mapServerError } from "@/lib/server-error-mapper";
+import { canSeeCommessaEcon, contrattoPatch } from "@/lib/commessa-contratto";
 import {
   costiSostenutiCommessa,
   manodoperaPerCantiere,
@@ -335,11 +336,16 @@ export const updateCommessa = createServerFn({ method: "POST" })
     // avanzamento_pct non è più aggiornabile qui — usare updateManualCommessaProgress (RPC).
     setIf("note_interne");
 
-    if (data.importo_contratto !== undefined) {
-      patch.importo_contratto = data.importo_contratto;
-      patch.importo = data.importo_contratto ?? 0; // legacy
-      if (data.ricavi_previsti === undefined) patch.ricavi_previsti = data.importo_contratto;
-    }
+    // Importo contratto: solo ruoli economici; nessuna modifica se il valore non cambia;
+    // con budget analitico i ricavi previsti restano quelli delle voci di budget.
+    const contratto = contrattoPatch({
+      nuovo: data.importo_contratto,
+      corrente: current,
+      organizationId,
+      roles,
+      ricaviPrevistiEspliciti: data.ricavi_previsti !== undefined,
+    });
+    Object.assign(patch, contratto.patch);
     if (data.ricavi_previsti !== undefined) patch.ricavi_previsti = data.ricavi_previsti;
     if (data.costi_previsti !== undefined) {
       patch.costi_previsti = data.costi_previsti;
@@ -347,10 +353,16 @@ export const updateCommessa = createServerFn({ method: "POST" })
     }
     if (data.costi_impegnati !== undefined) patch.costi_impegnati = data.costi_impegnati;
 
-    const ricavi = (patch.ricavi_previsti ?? current.ricavi_previsti) as number | null;
-    const cp = (patch.costi_previsti ?? current.costi_previsti) as number | null;
-    const ci = (patch.costi_impegnati ?? current.costi_impegnati) as number | null;
-    Object.assign(patch, calcMargini(ricavi, cp, current.costi_sostenuti, ci));
+    // I margini si ricalcolano solo se cambia un importo che li determina:
+    // un salvataggio dei soli dati generali non modifica nessun importo.
+    if ("ricavi_previsti" in patch || "costi_previsti" in patch || "costi_impegnati" in patch) {
+      const ricavi = ("ricavi_previsti" in patch ? patch.ricavi_previsti : current.ricavi_previsti) as number | null;
+      const cp = (patch.costi_previsti ?? current.costi_previsti) as number | null;
+      const ci = (patch.costi_impegnati ?? current.costi_impegnati) as number | null;
+      Object.assign(patch, calcMargini(ricavi, cp, current.costi_sostenuti, ci));
+    }
+
+    if (Object.keys(patch).length === 0) return { ok: true };
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
@@ -359,6 +371,7 @@ export const updateCommessa = createServerFn({ method: "POST" })
 
     await logAudit(context, organizationId, "commessa.updated", data.id, {
       campi: Object.keys(patch),
+      ...(contratto.modifica ? { importo_contratto: contratto.modifica } : {}),
     });
     return { ok: true };
   });
@@ -570,8 +583,7 @@ export const getCommessaDetail = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { organizationId, roles } = await ctx(context);
-    const canEcon = hasAny(roles, ["proprietario", "amministratore", "amministrazione", "ufficio_tecnico"])
-      || hasAny(roles, ["responsabile_commessa"]);
+    const canEcon = canSeeCommessaEcon(roles);
     const c = await fetchCommessaAccessible(context, data.id, organizationId);
 
     const [{ data: cliente }, { data: resp }, { data: cantieriCount }, { data: membriCount }] = await Promise.all([

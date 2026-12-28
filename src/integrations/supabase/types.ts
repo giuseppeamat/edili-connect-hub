@@ -4243,6 +4243,10 @@ export type Database = {
       }
       _om_assert_manager: { Args: { _org: string }; Returns: undefined }
       _om_sync_user_roles: { Args: { _member: string }; Returns: undefined }
+      _preventivo_imponibile_conversione: {
+        Args: { _preventivo_id: string; _totale_ricavo: number }
+        Returns: number
+      }
       _rap_bolla_guard: {
         Args: { _rapportino_id: string }
         Returns: {

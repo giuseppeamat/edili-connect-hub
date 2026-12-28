@@ -316,7 +316,7 @@ function CommessePage() {
                     <section className="space-y-3">
                       <h4 className="text-sm font-semibold text-muted-foreground">Economica</h4>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        <div><Label>Importo contratto (€)</Label><Input name="importo_contratto" type="number" step="0.01" min="0" /></div>
+                        <div><Label>Importo contratto (IVA esclusa)</Label><Input name="importo_contratto" type="number" step="0.01" min="0" /></div>
                         <div><Label>Ricavi previsti (€)</Label><Input name="ricavi_previsti" type="number" step="0.01" min="0" /></div>
                         <div><Label>Costi previsti (€)</Label><Input name="costi_previsti" type="number" step="0.01" min="0" /></div>
                       </div>
