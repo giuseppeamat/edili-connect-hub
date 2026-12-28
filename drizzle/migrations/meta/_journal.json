@@ -134,6 +134,13 @@
       "when": 1798457240101,
       "tag": "0018_preventivo_stima_costi",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798458915800,
+      "tag": "0019_analisi_lavorazioni",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,7 @@ import { Route as AccettaInvitoRouteImport } from './routes/accetta-invito'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedAnalisiLavorazioniRouteImport } from './routes/_authenticated/analisi-lavorazioni'
 import { Route as AuthenticatedAuditRouteImport } from './routes/_authenticated/audit'
 import { Route as AuthenticatedCatalogoLavorazioniRouteImport } from './routes/_authenticated/catalogo-lavorazioni'
 import { Route as AuthenticatedCostiPersonaleRouteImport } from './routes/_authenticated/costi-personale'
@@ -64,6 +65,12 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAnalisiLavorazioniRoute =
+  AuthenticatedAnalisiLavorazioniRouteImport.update({
+    id: '/analisi-lavorazioni',
+    path: '/analisi-lavorazioni',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAuditRoute = AuthenticatedAuditRouteImport.update({
   id: '/audit',
   path: '/audit',
@@ -213,6 +220,7 @@ export interface FileRoutesByFullPath {
   '/accetta-invito': typeof AccettaInvitoRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/analisi-lavorazioni': typeof AuthenticatedAnalisiLavorazioniRoute
   '/audit': typeof AuthenticatedAuditRoute
   '/catalogo-lavorazioni': typeof AuthenticatedCatalogoLavorazioniRoute
   '/costi-personale': typeof AuthenticatedCostiPersonaleRoute
@@ -243,6 +251,7 @@ export interface FileRoutesByTo {
   '/accetta-invito': typeof AccettaInvitoRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/analisi-lavorazioni': typeof AuthenticatedAnalisiLavorazioniRoute
   '/audit': typeof AuthenticatedAuditRoute
   '/catalogo-lavorazioni': typeof AuthenticatedCatalogoLavorazioniRoute
   '/costi-personale': typeof AuthenticatedCostiPersonaleRoute
@@ -274,6 +283,7 @@ export interface FileRoutesById {
   '/accetta-invito': typeof AccettaInvitoRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_authenticated/analisi-lavorazioni': typeof AuthenticatedAnalisiLavorazioniRoute
   '/_authenticated/audit': typeof AuthenticatedAuditRoute
   '/_authenticated/catalogo-lavorazioni': typeof AuthenticatedCatalogoLavorazioniRoute
   '/_authenticated/costi-personale': typeof AuthenticatedCostiPersonaleRoute
@@ -308,6 +318,7 @@ export interface FileRouteTypes {
     | '/accetta-invito'
     | '/auth'
     | '/reset-password'
+    | '/analisi-lavorazioni'
     | '/audit'
     | '/catalogo-lavorazioni'
     | '/costi-personale'
@@ -338,6 +349,7 @@ export interface FileRouteTypes {
     | '/accetta-invito'
     | '/auth'
     | '/reset-password'
+    | '/analisi-lavorazioni'
     | '/audit'
     | '/catalogo-lavorazioni'
     | '/costi-personale'
@@ -368,6 +380,7 @@ export interface FileRouteTypes {
     | '/accetta-invito'
     | '/auth'
     | '/reset-password'
+    | '/_authenticated/analisi-lavorazioni'
     | '/_authenticated/audit'
     | '/_authenticated/catalogo-lavorazioni'
     | '/_authenticated/costi-personale'
@@ -438,6 +451,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/analisi-lavorazioni': {
+      id: '/_authenticated/analisi-lavorazioni'
+      path: '/analisi-lavorazioni'
+      fullPath: '/analisi-lavorazioni'
+      preLoaderRoute: typeof AuthenticatedAnalisiLavorazioniRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/audit': {
@@ -657,6 +677,7 @@ const AuthenticatedRapportiniRouteWithChildren =
   )
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAnalisiLavorazioniRoute: typeof AuthenticatedAnalisiLavorazioniRoute
   AuthenticatedAuditRoute: typeof AuthenticatedAuditRoute
   AuthenticatedCatalogoLavorazioniRoute: typeof AuthenticatedCatalogoLavorazioniRoute
   AuthenticatedCostiPersonaleRoute: typeof AuthenticatedCostiPersonaleRoute
@@ -680,6 +701,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAnalisiLavorazioniRoute: AuthenticatedAnalisiLavorazioniRoute,
   AuthenticatedAuditRoute: AuthenticatedAuditRoute,
   AuthenticatedCatalogoLavorazioniRoute: AuthenticatedCatalogoLavorazioniRoute,
   AuthenticatedCostiPersonaleRoute: AuthenticatedCostiPersonaleRoute,

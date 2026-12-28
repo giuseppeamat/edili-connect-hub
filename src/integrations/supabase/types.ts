@@ -14,6 +14,70 @@ export type Database = {
   }
   public: {
     Tables: {
+      analisi_lavorazioni_assegnazioni: {
+        Row: {
+          commessa_id: string
+          macrovoce_id: string
+          organization_id: string
+          preventivo_voce_id: string
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          commessa_id: string
+          macrovoce_id: string
+          organization_id: string
+          preventivo_voce_id: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          commessa_id?: string
+          macrovoce_id?: string
+          organization_id?: string
+          preventivo_voce_id?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "analisi_lavorazioni_assegnazioni_commessa_id_fkey"
+            columns: ["commessa_id"]
+            isOneToOne: false
+            referencedRelation: "commesse"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "analisi_lavorazioni_assegnazioni_macrovoce_id_fkey"
+            columns: ["macrovoce_id"]
+            isOneToOne: false
+            referencedRelation: "catalogo_macrovoci"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "analisi_lavorazioni_assegnazioni_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "analisi_lavorazioni_assegnazioni_preventivo_voce_id_fkey"
+            columns: ["preventivo_voce_id"]
+            isOneToOne: false
+            referencedRelation: "preventivo_voci"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "analisi_lavorazioni_assegnazioni_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           action: string
@@ -4878,6 +4942,10 @@ export type Database = {
         Args: { _org: string }
         Returns: undefined
       }
+      get_analisi_lavorazioni: {
+        Args: { _al?: string; _dal?: string; _stato?: string }
+        Returns: Json
+      }
       get_bolla: { Args: { _id: string }; Returns: Json }
       get_cantiere_costi_extra: {
         Args: { _cantiere_id: string }
@@ -5439,6 +5507,10 @@ export type Database = {
       save_rapportino_subappalto: {
         Args: { _rapportino_id: string; _riga: Json }
         Returns: string
+      }
+      set_analisi_macrovoce: {
+        Args: { _macrovoce_id?: string; _righe: Json }
+        Returns: undefined
       }
       set_commessa_baseline: {
         Args: {

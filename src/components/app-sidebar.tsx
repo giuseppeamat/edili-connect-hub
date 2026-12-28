@@ -16,6 +16,7 @@ import {
   Bell,
   PiggyBank,
   BookOpen,
+  BarChart3,
 } from "lucide-react";
 import {
   Sidebar,
@@ -40,6 +41,7 @@ const items: NavItem[] = [
   { title: "Preventivi", url: "/preventivi", icon: FileText, hideForRoles: ["operaio", "cliente", "fornitore"] },
   { title: "Catalogo lavorazioni", url: "/catalogo-lavorazioni", icon: BookOpen, hideForRoles: ["cliente", "fornitore"] },
   { title: "Commesse", url: "/commesse", icon: HardHat },
+  { title: "Analisi lavorazioni", url: "/analisi-lavorazioni", icon: BarChart3, onlyForRoles: ["proprietario", "amministratore", "amministrazione"] },
   { title: "Rapportini", url: "/rapportini", icon: ClipboardList },
   { title: "Costi personale", url: "/costi-personale", icon: Wallet, onlyForRoles: ["proprietario", "amministratore", "amministrazione"] },
   { title: "Costi struttura", url: "/costi-struttura", icon: PiggyBank, onlyForRoles: ["proprietario", "amministratore", "amministrazione"] },
