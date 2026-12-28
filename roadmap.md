@@ -1,6 +1,6 @@
-# D — Correzione totale commessa
-- [x] Totale da contratto ed extra approvati, stima per voce non collegata e protezione dati economici.
-- [x] Riquadro totali aggiornato, lavorazioni e macrovoci invariate.
-- [x] 372 test, controllo automatico dei tipi e build completa; browser desktop/390px senza scritture; verifica SQL in ROLLBACK di capocantiere e isolamento.
-- [x] CANT-2026-0004: contratto 140.000 €, extra 0 €, stima 49.815 €, margine 64,4%; nessun contratto mancante.
-- [x] Conversione standard da imponibile; fallback legacy su totale può includere IVA. Importo non modificabile dalla finestra Modifica commessa attuale: segnalato, nessun cambiamento fuori ambito.
+# Correzione import Excel/CSV
+- [x] Parser: capitoli, sottorighe eterogenee, prezzi speciali, totali e duplicati.
+- [x] Anteprima con etichette, conteggi e scarti; etichette incluse nel testo da salvare tramite la RPC esistente.
+- [x] Fixture anonima e 20 nuovi test; 398 test totali verdi, controllo automatico dei tipi e build completa verdi.
+- [x] File reale: 7 fasi, 115 voci, 212.108,20 €, 26 da quotare, 1 compreso, 6 codici duplicati, nessuno scarto sulle voci.
+- [x] Browser: conteggi, etichette e avvisi, filtro e scarto simulato di 1 €; scritture bloccate, nessuna importazione o pubblicazione.

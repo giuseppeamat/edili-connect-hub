@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   COMPUTO_MAX_VOCI,
+  computoTestoConEtichetta,
   detectHeaderAndMapping,
   matchMacrovoceCatalogo,
   parseComputoMatrix,
@@ -428,6 +429,10 @@ export function ImportaComputoDialog(props: Props) {
       warnings,
       phaseDiscrepancies,
       reviewCount,
+      daQuotare: includedVoci.filter((v) => v.statoPrezzo === "da_quotare").length,
+      compresi: includedVoci.filter((v) => v.statoPrezzo === "compreso").length,
+      discrepanti: includedVoci.filter((v) => v.issues.includes("importo_discordante")).length,
+      differenza: Math.round(includedVoci.reduce((sum, v) => sum + (v.importoFile === null ? 0 : v.importoCalcolato - v.importoFile), 0) * 100) / 100,
     };
   }, [includedVoci, parsed]);
 
@@ -457,8 +462,8 @@ export function ImportaComputoDialog(props: Props) {
           fase_titolo: v.faseTitolo,
           macrovoce_id,
           codice: v.codice,
-          titolo_breve: v.titoloBreve,
-          descrizione: v.descrizione,
+          titolo_breve: computoTestoConEtichetta(v, v.titoloBreve),
+          descrizione: computoTestoConEtichetta(v, v.descrizione),
           unita_misura: v.unitaMisura,
           quantita: Math.max(0, v.quantita),
           prezzo_unitario: Math.max(0, v.prezzoUnitario ?? 0),
@@ -831,6 +836,18 @@ export function ImportaComputoDialog(props: Props) {
                 </div>
               </div>
 
+              {stats.daQuotare > 0 && (
+                <div className="rounded-lg border border-warning/50 bg-warning/15 p-3 text-sm">
+                  {stats.daQuotare} voci da quotare: il totale non le comprende. Saranno importate a 0 con l’etichetta “Da quotare”.
+                </div>
+              )}
+              {stats.compresi > 0 && <div className="text-sm">{stats.compresi} voci comprese, importate a 0 con l’etichetta “Compreso”.</div>}
+              {(stats.discrepanti > 0 || (parsed.totaliGeneraliFile.length > 0 && !parsed.totaleFileCoerente)) && (
+                <div role="alert" className="rounded-lg border border-destructive bg-destructive/10 p-3 text-sm font-medium text-destructive">
+                  {stats.discrepanti} voci con importo diverso dal file (oltre 0,05 €). Differenza totale sulle voci: {eur(stats.differenza)}.
+                  {parsed.totaliGeneraliFile.length > 0 && <span> Differenza dal totale generale del file: {eur(stats.totalImporto - parsed.totaliGeneraliFile[0]!.valore)}.</span>}
+                </div>
+              )}
               {overLimit && (
                 <div className="rounded-lg border border-destructive bg-destructive/10 p-3 text-xs text-destructive font-medium">
                   Limite massimo di {COMPUTO_MAX_VOCI} voci per importazione superato ({includedVoci.length} selezionate).

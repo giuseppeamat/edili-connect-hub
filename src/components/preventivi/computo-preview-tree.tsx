@@ -19,6 +19,7 @@ const ISSUE_LABELS: Record<ComputoVoceIssue, { label: string; severity: "error" 
   quantita_mancante: { label: "Q.tà mancante", severity: "warn" },
   prezzo_mancante: { label: "Prezzo vuoto", severity: "warn" },
   um_mancante: { label: "U.M. mancante", severity: "warn" },
+  importo_discordante: { label: "Importo diverso dal file", severity: "warn" },
   ai_da_verificare: { label: "AI da verificare", severity: "error" },
 };
 
@@ -30,7 +31,8 @@ export function voceNeedsReview(v: ComputoParsedVoce): boolean {
       i === "prezzo_non_numerico" ||
       i === "quantita_mancante" ||
       i === "um_mancante" ||
-      i === "ai_da_verificare",
+      i === "ai_da_verificare" ||
+      i === "importo_discordante",
   );
 }
 
@@ -351,6 +353,7 @@ function VocePreviewItem({
                 </Badge>
               )}
               <ConfidenceBadge confidence={voce.confidence} source={voce.source} />
+              {voce.statoPrezzo && <Badge variant="outline">{voce.statoPrezzo === "da_quotare" ? "Da quotare" : "Compreso"}</Badge>}
               <span className="font-medium text-foreground">{voce.titoloBreve}</span>
               {voce.issues.map((issue) => {
                 const meta = ISSUE_LABELS[issue];
@@ -428,6 +431,9 @@ function VocePreviewItem({
           <div className="min-w-[74px]">
             <div className="text-[10px] text-muted-foreground">Importo</div>
             <div className="font-semibold">{eur(voce.importoCalcolato)}</div>
+            {voce.issues.includes("importo_discordante") && voce.importoFile !== null && (
+              <div className="text-destructive">File: {eur(voce.importoFile)} · Δ {eur(voce.importoCalcolato - voce.importoFile)}</div>
+            )}
           </div>
         </div>
       </div>

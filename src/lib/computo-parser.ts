@@ -20,6 +20,9 @@ export type ComputoDettaglioRow = {
   quantita: number | null;
   quantitaRaw: string;
   quantitaInvalida: boolean;
+  prezzoRaw?: string;
+  importoFile?: number | null;
+  statoPrezzo?: "da_quotare" | "compreso";
 };
 
 export type ComputoVoceIssue =
@@ -28,6 +31,7 @@ export type ComputoVoceIssue =
   | "prezzo_mancante"
   | "prezzo_non_numerico"
   | "um_mancante"
+  | "importo_discordante"
   | "ai_da_verificare";
 
 export type ComputoConfidence = "alta" | "media" | "bassa";
@@ -54,6 +58,7 @@ export type ComputoParsedVoce = {
   source?: "parser" | "ai";
   pageNumber?: number | null;
   numOrd?: number | null;
+  statoPrezzo?: "da_quotare" | "compreso";
 };
 
 export type ComputoParsedFase = {
@@ -114,6 +119,7 @@ export type ComputoParseResult = {
   sourceFormat?: "excel_csv" | "pdf_primus";
   totalPages?: number;
   coerenzaRiepilogo?: ComputoCoerenzaRiepilogo;
+  codiciRipetuti?: string[];
 };
 
 export type ParsedItalianNumber = {
@@ -327,6 +333,9 @@ const HEADER_SYNONYMS: Record<ComputoColumnKey, string[]> = {
     "descrizione",
     "descrizione lavorazione",
     "descrizione lavori",
+    "descrizione dei lavori",
+    "lavori e somministrazioni",
+    "lavori",
     "descrizione voce",
     "descrizione opera",
     "descrizione opere",
@@ -515,6 +524,18 @@ function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
 }
 
+function statoPrezzo(prezzo: string, importo: string): ComputoParsedVoce["statoPrezzo"] {
+  const text = `${prezzo} ${importo}`.toLowerCase();
+  if (/\bda\s+quotare\b/.test(text)) return "da_quotare";
+  if (/\bcompreso\b/.test(text)) return "compreso";
+  return undefined;
+}
+
+/** Etichetta nel testo già persistito dalla RPC, senza nuovi campi economici. */
+export function computoTestoConEtichetta(voce: ComputoParsedVoce, testo: string): string {
+  return voce.statoPrezzo ? `[${voce.statoPrezzo === "da_quotare" ? "Da quotare" : "Compreso"}] ${testo}` : testo;
+}
+
 function extractRowTotalNumber(row: string[], mapping: ComputoColumnMapping): number | null {
   const candidates: number[] = [];
   if (mapping.totale !== null) candidates.push(mapping.totale);
@@ -534,6 +555,7 @@ function extractRowTotalNumber(row: string[], mapping: ComputoColumnMapping): nu
 }
 
 type InternalVoce = ComputoParsedVoce & {
+  prezzoMadre: number | null;
   hasOwnQty: boolean;
   hasOwnQtyInvalid: boolean;
   hasPrezzoInvalid: boolean;
@@ -576,6 +598,7 @@ export function parseComputoMatrix(
 
   const fasi: InternalFase[] = [];
   const totaliGeneraliFile: Array<{ label: string; valore: number }> = [];
+  const originalCounts = new Map<string, number>();
   let currentFase: InternalFase | null = null;
   let currentVoce: InternalVoce | null = null;
   let afterGrandTotal = false;
@@ -624,6 +647,32 @@ export function parseComputoMatrix(
     const totaleRaw = cleanCellInline(getCol(row, "totale"));
 
     const hasMeasureData = Boolean(misRaw || umRaw || qtyRaw || prezzoRaw || importoRaw);
+
+    // Un importo isolato è un totale, mai una misura della voce precedente.
+    if (!codRaw && !descInline && !misRaw && !umRaw && !qtyRaw && !prezzoRaw && nonEmptyCells.length === 1) {
+      const cell = nonEmptyCells[0]!;
+      const value = parseItalianNumber(cell.inline).value;
+      if (value !== null) {
+        const moreItems = rows.slice(r + 1).some((candidate) => {
+          const code = cleanCellInline(getCol(candidate, "codice"));
+          return Boolean(code && !NOTE_CODE_RE.test(code));
+        });
+        const moreIsolatedTotals = rows.slice(r + 1).some((candidate) => {
+          const populated = candidate.filter((c) => cleanCellInline(c));
+          return populated.length === 1 && !getCol(candidate, "codice") &&
+            !getCol(candidate, "descrizione") && !getCol(candidate, "quantita") &&
+            !getCol(candidate, "unita_misura") && !getCol(candidate, "misure") &&
+            !getCol(candidate, "prezzo") && parseItalianNumber(populated[0]).value !== null;
+        });
+        if (!moreItems && !moreIsolatedTotals) {
+          totaliGeneraliFile.push({ label: "Totale generale", valore: value });
+          afterGrandTotal = true;
+        } else if (currentFase) currentFase.totaleFile = value;
+        currentVoce = null;
+        righeIgnorate++;
+        continue;
+      }
+    }
 
     // 1. Righe TOTALE / SUBTOTALE
     const totalCell = nonEmptyCells.find((c) => /^(?:TOTALE|SUBTOTALE|IMPORTO\s+TOTALE)\b/i.test(c.inline));
@@ -689,6 +738,15 @@ export function parseComputoMatrix(
       continue;
     }
 
+    if (/^\d+$/.test(codRaw) && descInline && !hasMeasureData && !totaleRaw) {
+      const next = rows.slice(r + 1).find((candidate) => cleanCellInline(getCol(candidate, "codice")));
+      if (next && cleanCellInline(getCol(next, "codice")).startsWith(`${codRaw}.`)) {
+        currentFase = createFase(r, `${codRaw} - ${descInline}`, descInline, codRaw);
+        currentVoce = null;
+        continue;
+      }
+    }
+
     // 6. Titolo di macrovoce in MAIUSCOLO senza codice e senza misure/quantità (quando non è una nota)
     if (
       !codRaw &&
@@ -705,6 +763,7 @@ export function parseComputoMatrix(
 
     // 7. Nuova VOCE con codice
     if (codRaw) {
+      originalCounts.set(codRaw, (originalCounts.get(codRaw) ?? 0) + 1);
       if (!currentFase) {
         currentFase = createFase(r, "Voci computo", "Voci computo", null);
       }
@@ -714,6 +773,7 @@ export function parseComputoMatrix(
       const prezzoParsed = parseItalianNumber(prezzoRaw);
       const impParsed = parseItalianNumber(importoRaw);
       const hasOwnQty = Boolean(qtyRaw) && !qtyParsed.invalid && qtyParsed.value !== null;
+      const stato = statoPrezzo(prezzoRaw, importoRaw);
 
       const voce: InternalVoce = {
         key: `f${fase.index}-v${fase.voci.length}-r${r}`,
@@ -728,7 +788,7 @@ export function parseComputoMatrix(
         quantita: hasOwnQty && qtyParsed.value !== null ? qtyParsed.value : 0,
         quantitaRaw: qtyRaw,
         prezzoUnitario:
-          prezzoRaw && !prezzoParsed.invalid && prezzoParsed.value !== null
+          stato ? 0 : prezzoRaw && !prezzoParsed.invalid && prezzoParsed.value !== null
             ? prezzoParsed.value
             : null,
         prezzoRaw,
@@ -737,9 +797,11 @@ export function parseComputoMatrix(
         importoCalcolato: 0,
         dettagli: [],
         issues: [],
+        ...(stato ? { statoPrezzo: stato } : {}),
         hasOwnQty,
+        prezzoMadre: stato ? 0 : prezzoParsed.value,
         hasOwnQtyInvalid: Boolean(qtyRaw) && qtyParsed.invalid,
-        hasPrezzoInvalid: Boolean(prezzoRaw) && prezzoParsed.invalid,
+        hasPrezzoInvalid: !stato && Boolean(prezzoRaw) && prezzoParsed.invalid,
         hasOwnMeasurementRow: Boolean(qtyRaw || umRaw || misRaw),
       };
       fase.voci.push(voce);
@@ -753,6 +815,7 @@ export function parseComputoMatrix(
         const qtyParsed = parseItalianNumber(qtyRaw);
         const prezzoParsed = parseItalianNumber(prezzoRaw);
         const impParsed = parseItalianNumber(importoRaw);
+        const stato = statoPrezzo(prezzoRaw, importoRaw);
 
         if (descInline) {
           // Riga di dettaglio/misura con descrizione (es. "Pareti esterne...", "Tramezze", "Piano terra")
@@ -764,6 +827,9 @@ export function parseComputoMatrix(
             quantita: !qtyParsed.invalid ? qtyParsed.value : null,
             quantitaRaw: qtyRaw,
             quantitaInvalida: Boolean(qtyRaw) && qtyParsed.invalid,
+            prezzoRaw,
+            importoFile: impParsed.value,
+            ...(stato ? { statoPrezzo: stato } : {}),
           });
           if (!currentVoce.unitaMisura && umRaw) currentVoce.unitaMisura = umRaw;
           if (
@@ -774,7 +840,7 @@ export function parseComputoMatrix(
           ) {
             currentVoce.prezzoUnitario = prezzoParsed.value;
             currentVoce.prezzoRaw = prezzoRaw;
-          } else if (prezzoRaw && prezzoParsed.invalid) {
+          } else if (!stato && prezzoRaw && prezzoParsed.invalid) {
             currentVoce.hasPrezzoInvalid = true;
           }
           if (importoRaw && !impParsed.invalid && impParsed.value !== null) {
@@ -794,7 +860,10 @@ export function parseComputoMatrix(
                 currentVoce.hasOwnQty = true;
               }
             }
-            if (prezzoRaw) {
+            if (stato) {
+              currentVoce.statoPrezzo = stato;
+              currentVoce.prezzoUnitario = 0;
+            } else if (prezzoRaw) {
               currentVoce.prezzoRaw = prezzoRaw;
               if (prezzoParsed.invalid) {
                 currentVoce.hasPrezzoInvalid = true;
@@ -816,6 +885,9 @@ export function parseComputoMatrix(
               quantita: !qtyParsed.invalid ? qtyParsed.value : null,
               quantitaRaw: qtyRaw,
               quantitaInvalida: Boolean(qtyRaw) && qtyParsed.invalid,
+              prezzoRaw,
+              importoFile: impParsed.value,
+              ...(stato ? { statoPrezzo: stato } : {}),
             });
           }
         }
@@ -851,6 +923,37 @@ export function parseComputoMatrix(
     const faseIdx = nonEmptyFasi.length;
     let faseTot = 0;
 
+    fase.voci = fase.voci.flatMap((v) => {
+      if (!v.dettagli.length) return [v];
+      const signatures = new Set(v.dettagli.map((d) => JSON.stringify([
+        d.unita_misura ?? v.unitaMisura,
+        parseItalianNumber(d.prezzoRaw).value ?? v.prezzoMadre,
+        d.statoPrezzo ?? v.statoPrezzo,
+      ])));
+      if (signatures.size <= 1 && !v.dettagli.some((d) => d.statoPrezzo === "da_quotare")) {
+        const stato = v.dettagli[0]?.statoPrezzo ?? v.statoPrezzo;
+        if (stato) { v.statoPrezzo = stato; v.prezzoUnitario = 0; v.hasPrezzoInvalid = false; }
+        return [v];
+      }
+      return v.dettagli.map((d, index): InternalVoce => {
+        const descrizione = `${v.descrizione}\n${d.descrizione}`;
+        const stato = d.statoPrezzo ?? v.statoPrezzo;
+        const parsedPrice = parseItalianNumber(d.prezzoRaw);
+        return {
+          ...v, rowIndex: d.rowIndex, codice: v.codice ? `${v.codice}.${index + 1}` : null,
+          descrizione, titoloBreve: buildTitoloBreve(descrizione),
+          unitaMisura: d.unita_misura ?? v.unitaMisura, misura: d.misura,
+          quantita: d.quantita ?? 0, quantitaRaw: d.quantitaRaw,
+          hasOwnQty: d.quantita !== null, hasOwnQtyInvalid: d.quantitaInvalida,
+          prezzoUnitario: stato ? 0 : parsedPrice.value ?? v.prezzoMadre,
+          prezzoRaw: d.prezzoRaw || (v.prezzoMadre !== null ? v.prezzoRaw : ""),
+          hasPrezzoInvalid: !stato && (d.prezzoRaw ? parsedPrice.invalid : v.hasPrezzoInvalid),
+          importoFile: d.importoFile ?? null, dettagli: [],
+          ...(stato ? { statoPrezzo: stato } : {}),
+        };
+      });
+    });
+
     const vociOut: ComputoParsedVoce[] = fase.voci.map((v, vIdx) => {
       let quantita = v.quantita;
       let hasQtyValue = v.hasOwnQty;
@@ -881,6 +984,7 @@ export function parseComputoMatrix(
       if (!v.unitaMisura) {
         issues.push("um_mancante");
       }
+      if (v.importoFile !== null && Math.abs(round2(importoCalcolato - v.importoFile)) > 0.05) issues.push("importo_discordante");
 
       return {
         key: `f${faseIdx}-v${vIdx}-r${v.rowIndex}`,
@@ -900,6 +1004,7 @@ export function parseComputoMatrix(
         importoCalcolato,
         dettagli: v.dettagli,
         issues,
+        ...(v.statoPrezzo ? { statoPrezzo: v.statoPrezzo } : {}),
       };
     });
 
@@ -925,6 +1030,11 @@ export function parseComputoMatrix(
       ? true
       : totaliGeneraliFile.some((t) => Math.abs(grandTotal - t.valore) <= 0.05);
 
+  const counts = new Map<string, number>();
+  for (const v of nonEmptyFasi.flatMap((f) => f.voci)) if (v.codice) counts.set(v.codice, (counts.get(v.codice) ?? 0) + 1);
+  const codiciRipetuti = [...new Set([...originalCounts, ...counts].filter(([, count]) => count > 1).map(([code]) => code))];
+  if (codiciRipetuti.length) warnings.push(`Codici ripetuti: ${codiciRipetuti.join(", ")}. Tutte le voci saranno importate separatamente.`);
+
   return {
     metadata,
     headerRowIndex,
@@ -936,6 +1046,7 @@ export function parseComputoMatrix(
     totaleFileCoerente,
     righeIgnorate,
     warnings,
+    codiciRipetuti,
   };
 }
 
