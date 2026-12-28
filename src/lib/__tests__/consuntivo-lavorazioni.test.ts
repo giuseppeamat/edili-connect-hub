@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { calcolaConsuntivo, marginePct, semaforo, soloOre, stimaAFinire, filtraOrdina, fmtPct, type ConsuntivoRaw } from "@/lib/consuntivo-lavorazioni";
+import { calcolaConsuntivo, consuntivoSchema, marginePct, semaforo, soloOre, stimaAFinire, filtraOrdina, fmtPct, type ConsuntivoRaw } from "@/lib/consuntivo-lavorazioni";
 
 const c0 = { manodopera: 0, materiali: 0, noli: 0, subappalti: 0, altro: 0 };
 const lav = (id: string, macro: string, ricavo: number, prev: number, real: number, completata = false, op = 10, of = 0) => ({
@@ -9,9 +9,10 @@ const lav = (id: string, macro: string, ricavo: number, prev: number, real: numb
 });
 const raw: ConsuntivoRaw = {
   economico: true, can_complete: true,
+  contratto: 2000, extra_approvati: 0,
   lavorazioni: [lav("v1", "A", 1000, 700, 500), lav("v2", "A", 1000, 900, 950, true, 10, 12), lav("v3", "B", 0, 100, 50)],
   non_attribuito: { ore_fatte: 8, costo: 200 },
-  non_collegati: { previsto: 0, costo: 100, voci: 1 },
+  non_collegati: { previsto: 0, costo: 100, stima: 100, voci: 1 },
 };
 
 describe("semaforo ai bordi", () => {
@@ -55,9 +56,51 @@ describe("somme per macrovoce e commessa", () => {
 describe("capocantiere", () => {
   it("nessun campo economico", () => {
     const s = JSON.stringify(soloOre(raw));
-    for (const k of ["ricavo", "previsto", "reale", "costo", "completata", "margine"]) expect(s).not.toContain(`"${k}"`);
+    for (const k of ["ricavo", "previsto", "reale", "costo", "completata", "margine", "contratto", "extra_approvati", "stima"]) expect(s).not.toContain(`"${k}"`);
     const c = calcolaConsuntivo(soloOre(raw));
     expect(c.totale.ore_fatte).toBe(20);
     expect(c.economico).toBe(false);
+  });
+});
+
+describe("totale da contratto", () => {
+  it("100.000 di contratto, 10.000 di lavorazioni, 70.000 di stima: verde 30%", () => {
+    const c = calcolaConsuntivo({ ...raw, contratto: 100000,
+      lavorazioni: [lav("v", "A", 10000, 70000, 20000)],
+      non_attribuito: { ore_fatte: 0, costo: 0 }, non_collegati: null });
+    expect(c.totale.ricavo).toBe(100000);
+    expect(c.ricavoLavorazioni).toBe(10000);
+    expect(c.totale.margine_pct).toBe(30);
+    expect(c.totale.margine_previsto_pct).toBe(30);
+    expect(c.totale.semaforo).toBe("verde");
+  });
+  it("somma solo extra approvati; scarta extra non approvati dal contratto server", () => {
+    const c = calcolaConsuntivo(consuntivoSchema.parse({ ...raw, contratto: 100000,
+      extra_approvati: 10000, extra_non_approvati: 90000 }));
+    expect(c.totale.ricavo).toBe(110000);
+  });
+  it("usa il contratto legacy risolto dalla RPC", () => {
+    expect(calcolaConsuntivo({ ...raw, contratto: 45000 }).totale.ricavo).toBe(45000);
+  });
+  it.each([null, 0])("contratto %s: n.d. anche con extra e lavorazioni", (contratto) => {
+    const c = calcolaConsuntivo({ ...raw, contratto, extra_approvati: 10000 });
+    expect(c.contrattoDisponibile).toBe(false);
+    expect(c.totale.ricavo).toBe(0);
+    expect(c.totale.margine_pct).toBeNull();
+    expect(c.totale.margine_previsto_pct).toBeNull();
+    expect(c.totale.semaforo).toBe("nd");
+  });
+  it("usa la stima per voce, 100/40 e 50/80 danno 180, non 150", () => {
+    const c = calcolaConsuntivo({ ...raw, lavorazioni: [], non_attribuito: { ore_fatte: 0, costo: 0 },
+      non_collegati: { previsto: 150, costo: 120, stima: 180, voci: 2 } });
+    expect(c.totale.stima).toBe(180);
+    expect(c.totale.previsto).toBe(150);
+    expect(c.totale.reale).toBe(120);
+  });
+  it("cambiare contratto ed extra non cambia righe, macrovoci e conteggio", () => {
+    const a = calcolaConsuntivo(raw);
+    const b = calcolaConsuntivo({ ...raw, contratto: 100000, extra_approvati: 5000 });
+    expect(b.macrovoci).toEqual(a.macrovoci);
+    expect(b.conteggio).toEqual(a.conteggio);
   });
 });

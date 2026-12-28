@@ -157,18 +157,26 @@ export function LavorazioniTab({ commessaId }: { commessaId: string }) {
 function Totali({ c }: { c: ReturnType<typeof calcolaConsuntivo> }) {
   const t = c.totale;
   const kpi = [
-    ["Ricavo", eur(t.ricavo)], ["Costo previsto", eur(t.previsto)], ["Costo reale", eur(t.reale)], ["Stima a finire", eur(t.stima)],
+    ["Costo previsto", eur(t.previsto)], ["Costo reale", eur(t.reale)], ["Stima a finire", eur(t.stima)],
   ];
   return (
     <Card><CardContent className="space-y-3 p-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        {kpi.map(([l, v]) => <div key={l}><div className="text-xs text-muted-foreground">{l}</div><div className="font-semibold tabular-nums">{v}</div></div>)}
+        <div className="min-w-0">
+          <div className="text-xs text-muted-foreground">Ricavo da contratto</div>
+          <div className="font-semibold tabular-nums">{c.contrattoDisponibile ? eur(t.ricavo) : "n.d."}</div>
+          {c.extraApprovati > 0 && <div className="text-xs text-muted-foreground">di cui extra approvati {eur(c.extraApprovati)}</div>}
+          <div className="text-xs text-muted-foreground">Ricavo delle lavorazioni: {eur(c.ricavoLavorazioni)}</div>
+        </div>
+        {kpi.map(([l, v]) => <div key={l} className="min-w-0"><div className="text-xs text-muted-foreground">{l}</div><div className="font-semibold tabular-nums">{v}</div></div>)}
         <div className="col-span-2 lg:col-span-1">
           <div className="text-xs text-muted-foreground">Margine stimato</div>
           <div className="flex flex-wrap items-center gap-2"><SemaforoBadge s={t.semaforo} pct={t.margine_pct} />
             <span className="text-xs text-muted-foreground">previsto {fmtPct(t.margine_previsto_pct)}</span></div>
+          {t.previsto === 0 && <p className="text-xs text-muted-foreground">Calcolato solo sui costi già registrati</p>}
         </div>
       </div>
+      {!c.contrattoDisponibile && <p className="text-sm text-muted-foreground">Inserisci l'importo del contratto per vedere il margine della commessa</p>}
       <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
         <span><span className={`mr-1 inline-block h-2 w-2 rounded-full ${DOT.verde}`} />{c.conteggio.verde} verdi</span>
         <span><span className={`mr-1 inline-block h-2 w-2 rounded-full ${DOT.giallo}`} />{c.conteggio.giallo} gialle</span>

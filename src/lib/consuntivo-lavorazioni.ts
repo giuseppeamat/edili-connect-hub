@@ -47,9 +47,11 @@ const lavorazioneSchema = z.object({
 export const consuntivoSchema = z.object({
   economico: z.boolean(),
   can_complete: z.boolean(),
+  contratto: z.number().nullable().optional(),
+  extra_approvati: z.number().optional(),
   lavorazioni: z.array(lavorazioneSchema),
   non_attribuito: z.object({ ore_fatte: z.number(), costo: z.number().optional() }),
-  non_collegati: z.object({ previsto: z.number(), costo: z.number(), voci: z.number() }).nullable(),
+  non_collegati: z.object({ previsto: z.number(), costo: z.number(), voci: z.number(), stima: z.number() }).nullable(),
 });
 export type ConsuntivoRaw = z.infer<typeof consuntivoSchema>;
 export type LavorazioneRaw = z.infer<typeof lavorazioneSchema>;
@@ -132,12 +134,15 @@ export interface Consuntivo {
   canComplete: boolean;
   macrovoci: Macrovoce[];
   nonAttribuito: { ore_fatte: number; costo: number };
-  nonCollegati: { previsto: number; costo: number; voci: number } | null;
+  nonCollegati: { previsto: number; costo: number; voci: number; stima: number } | null;
+  contrattoDisponibile: boolean;
+  extraApprovati: number;
+  ricavoLavorazioni: number;
   totale: Aggregato;
   conteggio: Record<Semaforo, number>;
 }
 
-/** Speciali ("non attribuito", "non collegati") entrano nel totale commessa a costo reale, senza semaforo proprio. */
+/** Il totale usa il contratto; le lavorazioni mantengono i propri ricavi. */
 export function calcolaConsuntivo(raw: ConsuntivoRaw): Consuntivo {
   const righe = raw.lavorazioni
     .slice()
@@ -150,13 +155,21 @@ export function calcolaConsuntivo(raw: ConsuntivoRaw): Consuntivo {
   const nc = raw.non_collegati;
   const speciali = [
     { ricavo: 0, previsto: 0, reale: na.costo, stima: na.costo, ore_previste: 0, ore_fatte: na.ore_fatte },
-    ...(nc ? [{ ricavo: 0, previsto: nc.previsto, reale: nc.costo, stima: nc.costo, ore_previste: 0, ore_fatte: 0 }] : []),
+    ...(nc ? [{ ricavo: 0, previsto: nc.previsto, reale: nc.costo, stima: nc.stima, ore_previste: 0, ore_fatte: 0 }] : []),
   ];
+  const somme = aggrega([...righe, ...speciali]);
+  const contrattoDisponibile = (raw.contratto ?? 0) > 0;
+  const extraApprovati = raw.extra_approvati ?? 0;
+  const ricavo = contrattoDisponibile ? raw.contratto! + extraApprovati : 0;
+  const margine = marginePct(ricavo, somme.stima);
+  const totale = { ...somme, ricavo, margine_pct: margine,
+    margine_previsto_pct: marginePct(ricavo, somme.previsto), semaforo: semaforo(margine) };
   const conteggio: Record<Semaforo, number> = { verde: 0, giallo: 0, rosso: 0, nd: 0 };
   for (const r of righe) conteggio[r.semaforo]++;
   return {
     economico: raw.economico, canComplete: raw.can_complete, macrovoci,
-    nonAttribuito: na, nonCollegati: nc, totale: aggrega([...righe, ...speciali]), conteggio,
+    nonAttribuito: na, nonCollegati: nc, totale, conteggio,
+    contrattoDisponibile, extraApprovati, ricavoLavorazioni: somme.ricavo,
   };
 }
 
