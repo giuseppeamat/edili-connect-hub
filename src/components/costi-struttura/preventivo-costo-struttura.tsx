@@ -110,6 +110,7 @@ export function PreventivoCostoStruttura({
       <CardContent className="space-y-4">
         <Alert>
           <AlertDescription className="text-sm">
+            Inserisci solo la quota di spese fisse dell'azienda (ufficio, mezzi, assicurazioni). I costi del lavoro vanno sulle voci.{" "}
             Il costo della struttura è una voce di costo separata dalla manodopera: non gonfia le tariffe
             orarie del personale e non viene mostrato al cliente nel PDF.
             {corrente?.label

@@ -30,6 +30,9 @@ import {
 } from "@/lib/catalogo.functions";
 import { AggiungiDaCatalogoDialog } from "@/components/preventivi/aggiungi-da-catalogo-dialog";
 import { ImportaComputoDialog } from "@/components/preventivi/importa-computo-dialog";
+import { StimaCostiDialog } from "@/components/preventivi/stima-costi-dialog";
+import { marginiPreventivo, haPrevistiStima } from "@/lib/preventivo-stima";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { PreventivoCostoStruttura } from "@/components/costi-struttura/preventivo-costo-struttura";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -67,6 +70,8 @@ function PreventivoEditor() {
   const { id } = Route.useParams();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { roles } = useCurrentUser();
+  const canStima = roles.some(r => ["proprietario", "amministratore", "ufficio_tecnico"].includes(r));
 
   const updateHeaderFn = useServerFn(updatePreventivoHeader);
   const upsertCatFn = useServerFn(upsertCategoria);
@@ -195,8 +200,13 @@ function PreventivoEditor() {
     </div>
   );
 
+  const margini = marginiPreventivo(preventivo);
+  const senzaCosti = voci.filter(v => Number(v.prezzo_unitario) > 0 && Number(v.costo_unitario) === 0 && !haPrevistiStima(v) && !v.costo_stimato).length;
+  const stimati = voci.filter(v => v.costo_stimato).length;
+  const pctLabel = (n: number | null) => n === null ? "n.d." : `${fmtNumIt(n, 1)}%`;
+
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       <PageHeader
         title={
           <div className="flex items-center gap-2 flex-wrap">
@@ -235,17 +245,20 @@ function PreventivoEditor() {
         }
       />
 
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Card><CardContent className="pt-6"><div className="text-xs text-muted-foreground">Imponibile</div><div className="text-xl font-bold">{eur(preventivo.totale_ricavo)}</div></CardContent></Card>
         <Card><CardContent className="pt-6"><div className="text-xs text-muted-foreground">IVA</div><div className="text-xl font-bold">{eur(preventivo.totale_iva)}</div></CardContent></Card>
         <Card><CardContent className="pt-6"><div className="text-xs text-muted-foreground">Totale</div><div className="text-xl font-bold">{eur(preventivo.totale)}</div></CardContent></Card>
-        <Card><CardContent className="pt-6"><div className="text-xs text-muted-foreground">Margine</div><div className={`text-xl font-bold ${(preventivo.margine ?? 0) < 0 ? "text-destructive" : ""}`}>{eur(preventivo.margine)}</div></CardContent></Card>
+        <Card><CardContent className="pt-6"><div className="text-xs text-muted-foreground">Margine lordo</div><div className={`text-xl font-bold ${margini.lordo < 0 ? "text-destructive" : ""}`}>{eur(margini.lordo)}</div><div className="text-sm">{pctLabel(margini.lordoPct)}</div><p className="text-xs text-muted-foreground">prima dei costi di struttura</p></CardContent></Card>
+        <Card><CardContent className="pt-6"><div className="text-xs text-muted-foreground">Margine netto</div>{margini.netto === null ? <p className="mt-2 text-sm text-muted-foreground">Costi di struttura non inseriti</p> : <><div className={`text-xl font-bold ${margini.netto < 0 ? "text-destructive" : ""}`}>{eur(margini.netto)}</div><div className="text-sm">{pctLabel(margini.nettoPct)}</div><p className="text-xs text-muted-foreground">Costo struttura: {eur(margini.struttura)}</p></>}</CardContent></Card>
       </div>
+      {senzaCosti > 0 && <p className="text-sm text-destructive">{senzaCosti} voci senza costi: il margine reale sarà più basso</p>}
+      {stimati > 0 && <p className="text-sm text-muted-foreground">{stimati} voci con costo stimato</p>}
 
       <PrevistiRiepilogo s={subtotaliPrevisti(voci as any[])} titolo="Previsto del preventivo (somma delle voci, prima di sconti e spese globali)" />
 
       <Tabs defaultValue="voci">
-        <TabsList>
+        <TabsList className="h-auto w-full flex-wrap justify-start">
           <TabsTrigger value="voci">Categorie & Voci</TabsTrigger>
           <TabsTrigger value="header">Intestazione</TabsTrigger>
           <TabsTrigger value="struttura">Costi struttura</TabsTrigger>
@@ -267,6 +280,7 @@ function PreventivoEditor() {
         <TabsContent value="voci" className="space-y-4">
           {readOnly && <p className="text-sm text-muted-foreground">Questa versione non è modificabile.</p>}
           <div className="flex flex-wrap gap-2">
+            {!readOnly && preventivo.stato === "bozza" && canStima && <StimaCostiDialog preventivo={preventivo} voci={voci} categorie={categorie} costoStruttura={margini.struttura} onDone={invalidateAll} />}
             <AddCategoriaButton preventivoId={id} disabled={readOnly} onDone={invalidateAll} upsertFn={upsertCatFn} />
             {!readOnly && preventivo.stato === "bozza" && (
               <>
@@ -527,6 +541,7 @@ function VoceRow({ v, dettagli = [], readOnly, defaultTariffa, onSave, onDelete,
               </Badge>
             )}
             <span>{hasLongDesc && !showFullDesc ? v.titolo_breve : v.descrizione}</span>
+            {v.costo_stimato && <Badge variant="secondary">Costo stimato</Badge>}
           </div>
           {(
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -603,7 +618,7 @@ function VoceRow({ v, dettagli = [], readOnly, defaultTariffa, onSave, onDelete,
       <TableCell><Textarea rows={2} value={f.descrizione ?? ""} onChange={e => setF({ ...f, descrizione: e.target.value })} /></TableCell>
       <TableCell><Input value={f.unita_misura ?? ""} onChange={e => setF({ ...f, unita_misura: e.target.value })} className="w-full text-center" /></TableCell>
       <TableCell><Input type="number" step="0.01" value={f.quantita ?? 0} onChange={e => setF({ ...f, quantita: e.target.value })} className="w-full text-right" /></TableCell>
-      <TableCell><Input type="number" step="0.01" value={f.costo_unitario ?? 0} disabled={prev.hasPrevisti} title={prev.hasPrevisti ? "Calcolato dal previsto" : undefined} onChange={e => setF({ ...f, costo_unitario: e.target.value })} className="w-full text-right" /></TableCell>
+      <TableCell><Input type="number" step="0.01" value={f.costo_unitario ?? 0} disabled={prev.hasPrevisti} title={prev.hasPrevisti ? "Calcolato dal previsto" : undefined} onChange={e => setF({ ...f, costo_unitario: e.target.value, costo_stimato: false })} className="w-full text-right" /></TableCell>
       <TableCell><Input type="number" step="0.01" value={f.prezzo_unitario ?? 0} onChange={e => setF({ ...f, prezzo_unitario: e.target.value })} className="w-full text-right" /></TableCell>
       <TableCell><Input type="number" step="0.01" value={f.sconto_pct ?? 0} onChange={e => setF({ ...f, sconto_pct: e.target.value })} className="w-full text-right" /></TableCell>
       <TableCell className="text-right text-muted-foreground text-xs">auto</TableCell>
@@ -614,6 +629,7 @@ function VoceRow({ v, dettagli = [], readOnly, defaultTariffa, onSave, onDelete,
           <Button size="sm" onClick={() => { onSave({
             descrizione: f.descrizione, unita_misura: f.unita_misura || null,
             quantita: Number(f.quantita), costo_unitario: Number(f.costo_unitario),
+            ...(v.costo_stimato && f.costo_stimato === false ? { costo_stimato: false } : {}),
             prezzo_unitario: Number(f.prezzo_unitario), sconto_pct: Number(f.sconto_pct),
             iva_pct: Number(f.iva_pct ?? 22),
           })?.catch?.(() => {}); setEdit(false); }}>Salva</Button>

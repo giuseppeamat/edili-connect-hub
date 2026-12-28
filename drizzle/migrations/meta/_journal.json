@@ -127,6 +127,13 @@
       "when": 1798454525526,
       "tag": "0017_conversione_preventivo_imponibile_senza_iva",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798457240101,
+      "tag": "0018_preventivo_stima_costi",
+      "breakpoints": true
     }
   ]
 }

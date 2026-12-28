@@ -54,6 +54,17 @@ async function fetchPreventivoOrThrow(context: any, id: string) {
   return data;
 }
 
+// During a copy, don't let newly edited catalog defaults replace an existing estimate.
+// Catalog defaults run only on INSERT; restoring the link afterwards preserves the snapshot.
+async function restoreStimaCatalogo(context: any, links: { id: string; catalogoId: string }[]) {
+  for (const catalogoId of new Set(links.map(l => l.catalogoId))) {
+    const { error } = await context.supabase.from("preventivo_voci")
+      .update({ catalogo_sottovoce_id: catalogoId })
+      .in("id", links.filter(l => l.catalogoId === catalogoId).map(l => l.id));
+    if (error) throw error;
+  }
+}
+
 // ============= CREATE PREVENTIVO =============
 
 const createSchema = z.object({
@@ -265,6 +276,7 @@ const upsertVoceSchema = z.object({
   unita_misura: z.string().max(20).nullable().optional(),
   quantita: z.number().min(0),
   costo_unitario: z.number().min(0).optional(),
+  costo_stimato: z.literal(false).optional(),
   ricarico_pct: z.number().min(0).max(1000).optional(),
   prezzo_unitario: z.number().min(0).optional(),
   sconto_pct: z.number().min(0).max(100).optional(),
@@ -321,6 +333,7 @@ export const upsertVoce = createServerFn({ method: "POST" })
     for (const k of PREVISTI_KEYS) {
       if (data[k] !== undefined) payload[k] = data[k];
     }
+    if (data.costo_stimato === false) payload.costo_stimato = false;
 
     if (data.id) {
       const { error } = await context.supabase.from("preventivo_voci").update(payload).eq("id", data.id);
@@ -389,12 +402,33 @@ export const duplicateVoce = createServerFn({ method: "POST" })
     const { id: _, created_at: __, updated_at: ___, importo_netto, costo_totale, margine, margine_pct, totale, ...rest } = v as any;
     const { data: created, error } = await context.supabase.from("preventivo_voci").insert({
       ...rest, ordine, descrizione: `${rest.descrizione} (copia)`,
+      catalogo_sottovoce_id: rest.costo_stimato ? null : rest.catalogo_sottovoce_id,
     }).select("id").single();
     if (error) throw error;
+    if (rest.costo_stimato && rest.catalogo_sottovoce_id) {
+      await restoreStimaCatalogo(context, [{ id: created.id, catalogoId: rest.catalogo_sottovoce_id }]);
+    }
     return { id: created.id };
   });
 
 // ============= STATE MACHINE =============
+
+export const stimaCostiPreventivo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    id: z.string().uuid(), expected_updated_at: z.string(),
+    percentuale: z.number().finite().min(0).max(100),
+    categoria_id: z.string().uuid().nullable(), rimuovi: z.boolean(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: result, error } = await context.supabase.rpc("stima_costi_preventivo", {
+      _preventivo_id: data.id, _expected_updated_at: data.expected_updated_at,
+      _percentuale: data.percentuale, _categoria_id: data.categoria_id ?? undefined,
+      _rimuovi: data.rimuovi,
+    });
+    if (error) throw error;
+    return result;
+  });
 
 const stateSchema = z.object({
   id: z.string().uuid(),
@@ -474,22 +508,30 @@ export const duplicatePreventivo = createServerFn({ method: "POST" })
       const { data: voci } = await context.supabase
         .from("preventivo_voci").select("*").eq("categoria_id", cat.id).order("ordine");
       if (voci?.length) {
-        const rows = voci.map((v: any) => ({
-          organization_id: organizationId, preventivo_id: created.id, categoria_id: newCat.id,
-          ordine: v.ordine, codice: v.codice, capitolo: v.capitolo, categoria: v.categoria,
-          descrizione: v.descrizione, unita_misura: v.unita_misura, quantita: v.quantita,
-          costo_unitario: v.costo_unitario, ricarico_pct: v.ricarico_pct, prezzo_unitario: v.prezzo_unitario,
-          sconto_pct: v.sconto_pct, maggiorazione_pct: v.maggiorazione_pct, iva_pct: v.iva_pct, note: v.note,
-          catalogo_sottovoce_id: v.catalogo_sottovoce_id ?? null,
-          ore_previste: v.ore_previste ?? null, costo_orario_previsto: v.costo_orario_previsto ?? null,
-          costo_manodopera_previsto: v.costo_manodopera_previsto ?? null,
-          costo_manodopera_manuale: v.costo_manodopera_manuale ?? false,
-          costo_materiali_previsto: v.costo_materiali_previsto ?? null,
-          costo_noli_previsto: v.costo_noli_previsto ?? null,
-          costo_subappalti_previsto: v.costo_subappalti_previsto ?? null,
-        }));
+        const stimaLinks: { id: string; catalogoId: string }[] = [];
+        const rows = voci.map((v: any) => {
+          const id = crypto.randomUUID();
+          if (v.costo_stimato && v.catalogo_sottovoce_id) stimaLinks.push({ id, catalogoId: v.catalogo_sottovoce_id });
+          return {
+            id,
+            organization_id: organizationId, preventivo_id: created.id, categoria_id: newCat.id,
+            ordine: v.ordine, codice: v.codice, capitolo: v.capitolo, categoria: v.categoria,
+            descrizione: v.descrizione, unita_misura: v.unita_misura, quantita: v.quantita,
+            costo_unitario: v.costo_unitario, ricarico_pct: v.ricarico_pct, prezzo_unitario: v.prezzo_unitario,
+            costo_stimato: v.costo_stimato ?? false,
+            sconto_pct: v.sconto_pct, maggiorazione_pct: v.maggiorazione_pct, iva_pct: v.iva_pct, note: v.note,
+            catalogo_sottovoce_id: v.costo_stimato ? null : v.catalogo_sottovoce_id ?? null,
+            ore_previste: v.ore_previste ?? null, costo_orario_previsto: v.costo_orario_previsto ?? null,
+            costo_manodopera_previsto: v.costo_manodopera_previsto ?? null,
+            costo_manodopera_manuale: v.costo_manodopera_manuale ?? false,
+            costo_materiali_previsto: v.costo_materiali_previsto ?? null,
+            costo_noli_previsto: v.costo_noli_previsto ?? null,
+            costo_subappalti_previsto: v.costo_subappalti_previsto ?? null,
+          };
+        });
         const { error: vErr } = await context.supabase.from("preventivo_voci").insert(rows);
         if (vErr) throw vErr;
+        await restoreStimaCatalogo(context, stimaLinks);
       }
     }
     await logAudit(context, organizationId, "duplicate_preventivo", created.id, { from: data.id, numero: num });

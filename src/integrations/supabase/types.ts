@@ -2856,6 +2856,7 @@ export type Database = {
           costo_noli_previsto: number | null
           costo_orario_previsto: number | null
           costo_previsto_totale: number | null
+          costo_stimato: boolean
           costo_subappalti_previsto: number | null
           costo_totale: number
           costo_unitario: number
@@ -2894,6 +2895,7 @@ export type Database = {
           costo_noli_previsto?: number | null
           costo_orario_previsto?: number | null
           costo_previsto_totale?: number | null
+          costo_stimato?: boolean
           costo_subappalti_previsto?: number | null
           costo_totale?: number
           costo_unitario?: number
@@ -2931,6 +2933,7 @@ export type Database = {
           costo_noli_previsto?: number | null
           costo_orario_previsto?: number | null
           costo_previsto_totale?: number | null
+          costo_stimato?: boolean
           costo_subappalti_previsto?: number | null
           costo_totale?: number
           costo_unitario?: number
@@ -5480,6 +5483,16 @@ export type Database = {
           _stato: Database["public"]["Enums"]["member_access_state"]
         }
         Returns: undefined
+      }
+      stima_costi_preventivo: {
+        Args: {
+          _categoria_id?: string
+          _expected_updated_at: string
+          _percentuale?: number
+          _preventivo_id: string
+          _rimuovi?: boolean
+        }
+        Returns: Json
       }
       submit_rapportino: {
         Args: { _expected_updated_at: string; _id: string }
