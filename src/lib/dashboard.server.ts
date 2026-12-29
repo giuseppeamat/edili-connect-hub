@@ -4,13 +4,8 @@
  * inclusi solo per i ruoli abilitati. organization_id non arriva mai dal client.
  */
 import { mapServerError } from "@/lib/server-error-mapper";
-import {
-  costiSostenutiTotali,
-  manodoperaPerCommessa,
-  normalizzaPendente,
-  type CostoManodoperaRow,
-  type ManodoperaPendente,
-} from "@/lib/costi-propagazione";
+import { normalizzaPendente, type ManodoperaPendente } from "@/lib/costi-propagazione";
+import { fetchCostiSostenuti, totaleCosti, totaleManodopera } from "@/lib/costi-sostenuti";
 
 import {
   commessaAlerts,
@@ -130,6 +125,15 @@ export async function runDashboardOperativa({
       const preventivi = (prevQ.data ?? []) as any[];
       const rapportini = (rappQ.data ?? []) as any[];
 
+      // Costi sostenuti dalla fonte unica (solo per chi può vedere i costi):
+      // servono sia al totale delle commesse attive sia agli avvisi di superamento.
+      const costiIdx =
+        canEcon && canCosti ? await fetchCostiSostenuti(context.supabase, null) : null;
+      const conCosti = (c: any) => {
+        const tot = costiIdx?.get(c.id)?.costi?.totale;
+        return tot === undefined ? c : { ...c, costi_sostenuti: tot };
+      };
+
       // ── Commesse critiche
       const conAlerts = commesse
         .map((c) => ({
@@ -140,7 +144,7 @@ export async function runDashboardOperativa({
           avanzamento_pct: Number(c.avanzamento_pct ?? 0),
           data_fine_prevista: c.data_fine_prevista,
           responsabile_id: c.responsabile_id,
-          alerts: commessaAlerts(c, today),
+          alerts: commessaAlerts(conCosti(c), today),
         }))
         .filter((c) => c.alerts.length > 0);
       const commesseCritiche = sortByCriticita(conAlerts).slice(0, 8);
@@ -247,22 +251,17 @@ export async function runDashboardOperativa({
         } | null = null;
 
         if (canCosti) {
-          const ids = attive.map((c) => c.id);
-          const [pendQ, costiQ, extraQ] = await Promise.all([
+          const ids = attive.map((c) => c.id as string);
+          const [pendQ, extraQ] = await Promise.all([
             context.supabase.rpc("get_kpi_manodopera_pendente"),
-            ids.length
-              ? context.supabase.rpc("get_costi_manodopera", { _commessa_ids: ids })
-              : Promise.resolve({ data: [] as any[] }),
             context.supabase.rpc("get_costi_extra_periodo", { _from: from, _to: to }),
           ]);
           manodoperaPendente = normalizzaPendente((pendQ as any).data);
           manodoperaDaContabilizzare = manodoperaPendente.righe;
-          const rows = ((costiQ as any).data ?? []) as CostoManodoperaRow[];
-          manodoperaContabilizzata = Object.values(manodoperaPerCommessa(rows)).reduce(
-            (s, v) => s + v,
-            0,
-          );
-          costiSostenuti = costiSostenutiTotali(attive, rows);
+          if (costiIdx) {
+            manodoperaContabilizzata = totaleManodopera(costiIdx, ids);
+            costiSostenuti = totaleCosti(costiIdx, ids);
+          }
 
           const ex = (extraQ as any).data as any;
           if (ex?.visibile) {

@@ -4983,6 +4983,21 @@ export type Database = {
           righe: number
         }[]
       }
+      get_costi_sostenuti_commesse: {
+        Args: { _commessa_ids?: string[] }
+        Returns: {
+          altri_costi: number
+          budget_modalita: string
+          commessa_id: string
+          economico: boolean
+          manodopera: number
+          materiali: number
+          ore_non_approvate: number
+          rapportini_non_approvati: number
+          subappalti: number
+          totale: number
+        }[]
+      }
       get_costo_orario_medio_previsto: {
         Args: Record<PropertyKey, never>
         Returns: number

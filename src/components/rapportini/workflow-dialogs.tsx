@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { invalidaCostiCommesse } from "@/lib/costi-sostenuti";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -23,7 +24,7 @@ type Extras = { data?: string; ore?: number | string; commessa?: any; rejection_
 function useInvalidate() {
   const qc = useQueryClient();
   return () => {
-    qc.invalidateQueries({ queryKey: rapportiniKeys.all });
+    qc.invalidateQueries({ queryKey: rapportiniKeys.all }); invalidaCostiCommesse(qc);
     qc.invalidateQueries({ queryKey: ["dashboard"] });
   };
 }

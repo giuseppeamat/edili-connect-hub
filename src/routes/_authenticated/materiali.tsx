@@ -13,7 +13,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Plus, Pencil } from "lucide-react";
+import { Plus, Pencil, Search, X, Check, ChevronsUpDown } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { corrispondeRicerca, filtraRicerca, ricercaAttiva } from "@/lib/ricerca-testo";
 import { dateIt } from "@/lib/format";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { listMateriali, saveMateriale, listPrezziMateriali, savePrezzoMateriale } from "@/lib/materiali.functions";
@@ -33,6 +36,126 @@ export const Route = createFileRoute("/_authenticated/materiali")({
 });
 
 const ALL = "__all__";
+
+/** Barra di ricerca con lente e X per svuotare (stesso stile del Catalogo lavorazioni). */
+function BarraRicerca({ value, onChange, placeholder, label, conteggio }: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  label: string;
+  conteggio: string | null;
+}) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:flex sm:items-center sm:justify-between">
+      <div className="relative min-w-0 flex-1 sm:max-w-md">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          aria-label={label}
+          className="pl-9 pr-10 [&::-webkit-search-cancel-button]:hidden"
+          value={value}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {value !== "" && (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Svuota ricerca"
+            className="absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2"
+            onClick={() => onChange("")}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
+      {conteggio && (
+        <div aria-live="polite" className="shrink-0 text-sm tabular-nums text-muted-foreground">
+          {conteggio}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NessunRisultato({ testo, onReset }: { testo: string; onReset: () => void }) {
+  return (
+    <div className="py-6 text-center text-muted-foreground">
+      <div className="break-words">Nessun risultato per «{testo.trim()}»</div>
+      <Button type="button" variant="outline" size="sm" className="mt-3" onClick={onReset}>
+        Azzera ricerca
+      </Button>
+    </div>
+  );
+}
+
+/** Menu materiale in cui si può scrivere per cercare (nome, codice, categoria). */
+function MaterialeCombobox({ materiali, value, onChange, tutti, placeholder, label }: {
+  materiali: any[];
+  value: string;
+  onChange: (v: string) => void;
+  /** Voce iniziale "Tutti i materiali" (per il filtro). */
+  tutti?: { value: string; label: string };
+  placeholder: string;
+  label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [testo, setTesto] = useState("");
+  const sel = materiali.find((m) => m.id === value);
+  const mostrati = useMemo(
+    () => filtraRicerca(materiali, testo, (m) => [m.nome, m.codice, m.categoria, m.descrizione]),
+    [materiali, testo],
+  );
+  const etichetta = sel ? sel.nome : tutti && value === tutti.value ? tutti.label : placeholder;
+  const scegli = (v: string) => { onChange(v); setOpen(false); setTesto(""); };
+  return (
+    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setTesto(""); }}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          aria-label={label}
+          className={`w-full min-w-0 justify-between font-normal ${sel || (tutti && value === tutti.value) ? "" : "text-muted-foreground"}`}
+        >
+          <span className="truncate">{etichetta}</span>
+          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[min(92vw,28rem)] p-0" align="start">
+        <Command shouldFilter={false}>
+          <CommandInput placeholder="Cerca per nome o codice…" value={testo} onValueChange={setTesto} />
+          <CommandList className="max-h-72">
+            <CommandEmpty>Nessun materiale trovato.</CommandEmpty>
+            {tutti && corrispondeRicerca(testo, [tutti.label]) && (
+              <CommandGroup>
+                <CommandItem value={tutti.value} className="min-h-11 md:min-h-9" onSelect={() => scegli(tutti.value)}>
+                  <Check className={`mr-2 h-4 w-4 shrink-0 ${value === tutti.value ? "opacity-100" : "opacity-0"}`} />
+                  {tutti.label}
+                </CommandItem>
+              </CommandGroup>
+            )}
+            {mostrati.length > 0 && (
+              <CommandGroup>
+                {mostrati.map((m) => (
+                  <CommandItem key={m.id} value={m.id} className="min-h-11 md:min-h-9" onSelect={() => scegli(m.id)}>
+                    <Check className={`mr-2 h-4 w-4 shrink-0 ${value === m.id ? "opacity-100" : "opacity-0"}`} />
+                    <span className="min-w-0 flex-1 line-clamp-2">{m.nome}</span>
+                    {m.codice && (
+                      <span className="ml-2 shrink-0 font-mono text-xs text-muted-foreground">{m.codice}</span>
+                    )}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 function MaterialiPage() {
   const qc = useQueryClient();
@@ -89,6 +212,30 @@ function MaterialiPage() {
             })),
           ),
     [prezzi, materialeFilter],
+  );
+
+  // Ricerca sui dati già caricati (non cambia le richieste al server).
+  const [cercaAnagrafica, setCercaAnagrafica] = useState("");
+  const [cercaPrezzi, setCercaPrezzi] = useState("");
+  const materialiMostrati = useMemo(
+    () =>
+      filtraRicerca(materiali as any[], cercaAnagrafica, (m) => [
+        m.nome, m.codice, m.categoria, m.descrizione,
+        canSeeEcon ? ultimiPrezzi[m.id]?.fornitore : null,
+      ]),
+    [materiali, cercaAnagrafica, canSeeEcon, ultimiPrezzi],
+  );
+  const materialiPerId = useMemo(
+    () => new Map((materiali as any[]).map((m) => [m.id, m])),
+    [materiali],
+  );
+  const prezziMostrati = useMemo(
+    () =>
+      filtraRicerca(prezzi as any[], cercaPrezzi, (p) => {
+        const m = p.materiale_id ? materialiPerId.get(p.materiale_id) : null;
+        return [p.materiale_nome, m?.nome, p.codice, m?.codice, p.descrizione, m?.descrizione, p.fornitore_nome, p.note];
+      }),
+    [prezzi, cercaPrezzi, materialiPerId],
   );
 
   const [open, setOpen] = useState(false);
@@ -207,6 +354,23 @@ function MaterialiPage() {
 
         <TabsContent value="anagrafica">
           <Card>
+            <div className="p-4">
+              <BarraRicerca
+                label="Cerca nei materiali"
+                value={cercaAnagrafica}
+                onChange={setCercaAnagrafica}
+                placeholder={
+                  canSeeEcon
+                    ? "Cerca per nome, codice, categoria, descrizione o fornitore…"
+                    : "Cerca per nome, codice, categoria o descrizione…"
+                }
+                conteggio={
+                  ricercaAttiva(cercaAnagrafica)
+                    ? `${materialiMostrati.length} di ${(materiali as any[]).length}`
+                    : null
+                }
+              />
+            </div>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -219,7 +383,7 @@ function MaterialiPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(materiali as any[]).map((m) => {
+                {materialiMostrati.map((m) => {
                   const up = ultimiPrezzi[m.id];
                   return (
                   <TableRow key={m.id}>
@@ -251,6 +415,13 @@ function MaterialiPage() {
                   </TableRow>
                   );
                 })}
+                {(materiali as any[]).length > 0 && materialiMostrati.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={canSeeEcon ? 6 : 5}>
+                      <NessunRisultato testo={cercaAnagrafica} onReset={() => setCercaAnagrafica("")} />
+                    </TableCell>
+                  </TableRow>
+                )}
                 {(materiali as any[]).length === 0 && (
                   <TableRow>
                     <TableCell colSpan={canSeeEcon ? 6 : 5} className="text-center text-muted-foreground py-8">
@@ -270,15 +441,14 @@ function MaterialiPage() {
               <CardContent className="p-4 grid gap-3 md:grid-cols-2">
                 <div>
                   <Label className="text-xs">Materiale</Label>
-                  <Select value={materialeFilter} onValueChange={setMaterialeFilter}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={ALL}>Tutti i materiali</SelectItem>
-                      {(materiali as any[]).map((m) => (
-                        <SelectItem key={m.id} value={m.id}>{m.nome}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <MaterialeCombobox
+                    label="Filtro materiale"
+                    materiali={materiali as any[]}
+                    value={materialeFilter}
+                    onChange={setMaterialeFilter}
+                    tutti={{ value: ALL, label: "Tutti i materiali" }}
+                    placeholder="Tutti i materiali"
+                  />
                 </div>
                 <div>
                   <Label className="text-xs">Fornitore</Label>
@@ -328,7 +498,20 @@ function MaterialiPage() {
             )}
 
             <Card>
-              <div className="p-4 flex items-center justify-between">
+              <div className="p-4 pb-0">
+                <BarraRicerca
+                  label="Cerca nelle rilevazioni prezzo"
+                  value={cercaPrezzi}
+                  onChange={setCercaPrezzi}
+                  placeholder="Cerca per materiale, codice, descrizione, fornitore o note…"
+                  conteggio={
+                    ricercaAttiva(cercaPrezzi)
+                      ? `${prezziMostrati.length} di ${(prezzi as any[]).length}`
+                      : null
+                  }
+                />
+              </div>
+              <div className="p-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="text-sm font-medium">Rilevazioni prezzo</div>
                 {canManage && (
                   <Button size="sm" onClick={() => { setPrezzoMateriale(materialeFilter === ALL ? "" : materialeFilter); setPrezzoFornitore(fornitoreFilter === ALL ? "" : fornitoreFilter); setPrezzoOpen(true); }}>
@@ -348,7 +531,7 @@ function MaterialiPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(prezzi as any[]).map((p) => (
+                  {prezziMostrati.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell>{dateIt(p.data_prezzo)}</TableCell>
                       <TableCell className="font-medium">{p.materiale_nome ?? p.descrizione ?? "—"}</TableCell>
@@ -362,6 +545,13 @@ function MaterialiPage() {
                       </TableCell>
                     </TableRow>
                   ))}
+                  {(prezzi as any[]).length > 0 && prezziMostrati.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={6}>
+                        <NessunRisultato testo={cercaPrezzi} onReset={() => setCercaPrezzi("")} />
+                      </TableCell>
+                    </TableRow>
+                  )}
                   {(prezzi as any[]).length === 0 && (
                     <TableRow>
                       <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
@@ -432,14 +622,13 @@ function MaterialiPage() {
           <form onSubmit={onSubmitPrezzo} className="grid gap-3 md:grid-cols-2">
             <div className="md:col-span-2">
               <Label>Materiale *</Label>
-              <Select value={prezzoMateriale} onValueChange={setPrezzoMateriale}>
-                <SelectTrigger><SelectValue placeholder="Seleziona materiale" /></SelectTrigger>
-                <SelectContent>
-                  {(materiali as any[]).map((m) => (
-                    <SelectItem key={m.id} value={m.id}>{m.nome}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <MaterialeCombobox
+                label="Materiale"
+                materiali={materiali as any[]}
+                value={prezzoMateriale}
+                onChange={setPrezzoMateriale}
+                placeholder="Seleziona materiale"
+              />
             </div>
             <div className="md:col-span-2">
               <Label>Fornitore *</Label>

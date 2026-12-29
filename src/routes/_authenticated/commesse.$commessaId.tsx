@@ -36,8 +36,13 @@ import {
   listCantieri, createCantiere, updateCantiere, archiveCantiere, restoreCantiere, setCapocantiere,
 } from "@/lib/cantieri.functions";
 import { ConfirmDialog } from "@/components/commesse/confirm-dialog";
+import { avvisoNonApprovati } from "@/lib/costi-sostenuti";
+import { leggiCommessaSearch, tabCommessa, tabRapportino } from "@/lib/rapportino-navigazione";
+import { AvvisoNonApprovati } from "@/components/commesse/avviso-non-approvati";
 
 export const Route = createFileRoute("/_authenticated/commesse/$commessaId")({
+  // Scheda aperta e rapportino scelto stanno nell'indirizzo della pagina.
+  validateSearch: leggiCommessaSearch,
   head: () => ({
     meta: [
       { title: "Dettaglio commessa — CantiereOS" },
@@ -76,6 +81,7 @@ function fullName(r: { nome?: string | null; cognome?: string | null; email?: st
 
 function CommessaDetailPage() {
   const { commessaId } = Route.useParams();
+  const search = Route.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const user = useCurrentUser();
@@ -141,7 +147,18 @@ function CommessaDetailPage() {
         />}
       />
 
-      <Tabs defaultValue="panoramica" className="w-full">
+      <Tabs
+        value={tabCommessa(search, { budgetVisibile: user.canViewCommessaBudget })}
+        onValueChange={(v) =>
+          void navigate({
+            to: "/commesse/$commessaId",
+            params: { commessaId },
+            search: v === "panoramica" ? {} : { tab: v },
+            resetScroll: false,
+          })
+        }
+        className="w-full min-w-0"
+      >
         <TabsList className="mb-4 flex w-full flex-nowrap justify-start gap-1 overflow-x-auto">
           <TabsTrigger value="panoramica" className="shrink-0 whitespace-nowrap"><Home className="h-4 w-4 mr-1" />Panoramica</TabsTrigger>
           <TabsTrigger value="fasi" className="shrink-0 whitespace-nowrap"><ListChecks className="h-4 w-4 mr-1" />Fasi</TabsTrigger>
@@ -185,6 +202,9 @@ function CommessaDetailPage() {
             commessaId={c.id}
             commessaClosed={!!c.closed_at}
             commessaArchived={!!c.archived_at}
+            selectedId={search.rapportino ?? null}
+            rtab={tabRapportino(search)}
+            avviso={avvisoNonApprovati(d.rapportiniNonApprovati)}
           />
         </TabsContent>
         <TabsContent value="documenti">
@@ -315,8 +335,10 @@ function PanoramicaTab({ d, canEdit, canAssignResp, onDone }: any) {
   const modalita = c.avanzamento_modalita ?? "manuale";
   const avanz = Number(c.avanzamento_pct ?? c.avanzamento_percentuale ?? 0);
   const canManualProgress = canEdit && modalita === "manuale" && !c.closed_at && !c.archived_at;
+  const avviso = avvisoNonApprovati(d.rapportiniNonApprovati);
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      {avviso && <AvvisoNonApprovati testo={avviso} className="lg:col-span-3" />}
       <Card className="lg:col-span-2">
         <CardContent className="p-5 space-y-3">
           <div className="flex items-center justify-between">
@@ -385,9 +407,19 @@ function PanoramicaTab({ d, canEdit, canAssignResp, onDone }: any) {
               <dt className="text-muted-foreground">Costi previsti</dt><dd>{eur(c.costi_previsti ?? c.budget_costi)}</dd>
               <dt className="text-muted-foreground">Costi impegnati</dt><dd>{eur(c.costi_impegnati)}</dd>
               <dt className="text-muted-foreground">Costi sostenuti</dt>
-              <dd>{eur(d.manodopera?.costiSostenutiTotali ?? c.costi_sostenuti)}</dd>
-              <dt className="text-muted-foreground">di cui manodopera</dt>
-              <dd>{eur(d.manodopera?.totale ?? 0)}</dd>
+              <dd className="font-medium">{eur(d.costi?.totale ?? c.costi_sostenuti)}</dd>
+              {d.costi && (
+                <>
+                  <dt className="pl-3 text-xs text-muted-foreground">Manodopera</dt>
+                  <dd className="text-xs">{eur(d.costi.manodopera)}</dd>
+                  <dt className="pl-3 text-xs text-muted-foreground">Materiali</dt>
+                  <dd className={`text-xs ${d.costi.materiali < 0 ? "text-destructive" : ""}`}>{eur(d.costi.materiali)}</dd>
+                  <dt className="pl-3 text-xs text-muted-foreground">Subappalti</dt>
+                  <dd className="text-xs">{eur(d.costi.subappalti)}</dd>
+                  <dt className="pl-3 text-xs text-muted-foreground">Altri costi</dt>
+                  <dd className="text-xs">{eur(d.costi.altriCosti)}</dd>
+                </>
+              )}
 
               <dt className="text-muted-foreground">Margine previsto</dt><dd className="font-medium">{eur(c.margine_previsto)}</dd>
               <dt className="text-muted-foreground">Margine aggiornato</dt><dd>{eur(c.margine_aggiornato)}</dd>

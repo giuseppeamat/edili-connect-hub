@@ -395,7 +395,7 @@ function CommessePage() {
                 {role.canViewCommessaEconomics && (
                   <div className="grid grid-cols-3 gap-2 pt-2 border-t text-center">
                     <div><div className="text-xs text-muted-foreground">Importo</div><div className="font-semibold text-sm">{importo != null ? eur(importo) : "—"}</div></div>
-                    <div><div className="text-xs text-muted-foreground">Costi sost.</div><div className="font-semibold text-sm">{c.costi_sostenuti != null ? eur(c.costi_sostenuti) : "—"}</div></div>
+                    <div><div className="text-xs text-muted-foreground">Costi sost.</div><div className="font-semibold text-sm">{(c.costi_sostenuti_totale ?? c.costi_sostenuti) != null ? eur(c.costi_sostenuti_totale ?? c.costi_sostenuti) : "—"}</div></div>
                     <div><div className="text-xs text-muted-foreground">Budget</div><div className="font-semibold text-sm">{costi != null ? eur(costi) : "—"}</div></div>
                   </div>
                 )}

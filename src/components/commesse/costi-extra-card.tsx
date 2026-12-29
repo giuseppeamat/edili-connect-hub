@@ -18,7 +18,7 @@ function Voce({ label, value }: { label: string; value: number }) {
   );
 }
 
-/** Riepilogo costi extra (materiali e subappalti) provenienti dai rapportini. */
+/** Riepilogo dei costi provenienti dai rapportini (manodopera, materiali, subappalti). */
 export function CostiExtraCard({ commessaId }: { commessaId: string }) {
   const user = useCurrentUser();
   const canSee = user.has("proprietario", "amministratore", "amministrazione", "ufficio_tecnico");
@@ -36,7 +36,7 @@ export function CostiExtraCard({ commessaId }: { commessaId: string }) {
   return (
     <Card className="mt-4">
       <CardContent className="p-4">
-        <div className="text-sm font-medium mb-3">Costi extra dai rapportini</div>
+        <div className="text-sm font-medium mb-3">Costi dai rapportini</div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Voce label="Materiali" value={d.materiali} />
           <Voce label="Subappalti" value={d.subappalti} />
@@ -67,7 +67,7 @@ export function CostiExtraCard({ commessaId }: { commessaId: string }) {
           </div>
         )}
         <p className="text-xs text-muted-foreground mt-3">
-          Importi calcolati dalle bolle e dalle presenze ditte registrate nei rapportini non annullati.
+          Manodopera dei rapportini approvati, bolle e presenze ditte; esclusi rapportini, bolle e subappalti annullati o archiviati. Sono gli stessi importi dei "Costi sostenuti", senza gli altri costi inseriti a mano.
         </p>
       </CardContent>
     </Card>

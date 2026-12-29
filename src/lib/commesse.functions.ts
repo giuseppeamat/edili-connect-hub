@@ -3,12 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { mapServerError } from "@/lib/server-error-mapper";
 import { canSeeCommessaEcon, contrattoPatch } from "@/lib/commessa-contratto";
-import {
-  costiSostenutiCommessa,
-  manodoperaPerCantiere,
-  manodoperaPerCommessa,
-  type CostoManodoperaRow,
-} from "@/lib/costi-propagazione";
+import { applicaCosti, fetchCostiSostenuti } from "@/lib/costi-sostenuti";
 
 
 type AppRole =
@@ -615,34 +610,23 @@ export const getCommessaDetail = createServerFn({ method: "POST" })
     }
 
 
-    // Manodopera contabilizzata (ledger autorevole), inclusa una sola volta
-    let manodopera: {
-      totale: number;
-      giaNelBudget: boolean;
-      costiSostenutiTotali: number;
-      perCantiere: Record<string, number>;
-    } | null = null;
-    if (canEcon) {
-      const { data: rows } = await context.supabase.rpc("get_costi_manodopera" as any, {
-        _commessa_ids: [c.id],
-      });
-      const list = ((rows ?? []) as CostoManodoperaRow[]).filter((r) => r.commessa_id === c.id);
-      manodopera = {
-        totale: manodoperaPerCommessa(list)[c.id] ?? 0,
-        giaNelBudget: list.some((r) => r.gia_nel_budget === true),
-        costiSostenutiTotali: costiSostenutiCommessa(c as any, list),
-        perCantiere: manodoperaPerCantiere(list, c.id),
-      };
-    }
+    // Costi sostenuti: unica fonte (RPC). Gli importi arrivano solo a chi può
+    // vederli; numero e ore dei rapportini non approvati sono dati operativi.
+    const voce = (await fetchCostiSostenuti(context.supabase, [c.id])).get(c.id) ?? null;
+    const commessa = canEcon ? applicaCosti(c as any, voce) : c;
 
     return {
-      commessa: c,
+      commessa: commessa as typeof c & {
+        costi_sostenuti_totale?: number | null;
+        costi_dettaglio?: import("@/lib/costi-sostenuti").CostiSostenuti | null;
+      },
       cliente: cliente ?? null,
       responsabile: resp ?? null,
       cantieriCount: (cantieriCount as any) ?? 0,
       membriCount: (membriCount as any) ?? 0,
       canViewEconomics: canEcon,
-      manodopera,
+      costi: canEcon ? (voce?.costi ?? null) : null,
+      rapportiniNonApprovati: voce?.nonApprovati ?? { numero: 0, ore: 0 },
     };
   });
 
@@ -1081,10 +1065,11 @@ export const listCommesseBoard = createServerFn({ method: "POST" })
         .from("profiles").select("id, nome, cognome, email").in("id", respIds as any);
       for (const p of profs ?? []) respMap.set((p as any).id, p);
     }
+    const costi = canEcon ? await fetchCostiSostenuti(context.supabase, null) : null;
     return {
       canViewEconomics: canEcon,
       rows: (rows ?? []).map((r: any) => ({
-        ...r,
+        ...(costi ? applicaCosti(r, costi.get(r.id)) : r),
         responsabile: r.responsabile_id ? respMap.get(r.responsabile_id) ?? null : null,
       })),
     };

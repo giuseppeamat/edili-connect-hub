@@ -416,12 +416,17 @@ function FilterSelect({
 
 // ---------------------------------------------------------------------------
 function KpiGrid({ s }: { s: any }) {
-  const cards: { label: string; value: string; tone?: "neg" | "pos" }[] = [
+  const det = s?.costi_dettaglio as { altriCosti: number; daRapportini: number } | null | undefined;
+  const cards: { label: string; value: string; tone?: "neg" | "pos"; hint?: string }[] = [
     { label: "Ricavi previsti", value: displayEur(s?.ricavi_previsti) },
     { label: "Ricavi aggiornati", value: displayEur(s?.ricavi_aggiornati) },
     { label: "Costi previsti", value: displayEur(s?.costi_previsti) },
     { label: "Costi impegnati", value: displayEur(s?.costi_impegnati) },
-    { label: "Costi sostenuti", value: displayEur(s?.costi_sostenuti) },
+    {
+      label: "Costi sostenuti",
+      value: displayEur(s?.costi_sostenuti_totale ?? s?.costi_sostenuti),
+      ...(det ? { hint: `A mano ${displayEur(det.altriCosti)} · dai rapportini ${displayEur(det.daRapportini)}` } : {}),
+    },
     { label: "Costi residui stimati", value: displayEur(s?.costi_residui_stimati) },
     { label: "Costo aggiornato", value: displayEur(s?.costo_aggiornato) },
     { label: "Margine previsto", value: displayEur(s?.margine_previsto), tone: Number(s?.margine_previsto ?? 0) < 0 ? "neg" : "pos" },
@@ -439,6 +444,7 @@ function KpiGrid({ s }: { s: any }) {
           <CardContent className="p-3">
             <div className="text-[10px] uppercase text-muted-foreground">{c.label}</div>
             <div className={`text-sm font-semibold ${c.tone === "neg" ? "text-destructive" : ""}`}>{c.value}</div>
+            {c.hint && <div className="mt-0.5 text-[11px] leading-tight text-muted-foreground">{c.hint}</div>}
           </CardContent>
         </Card>
       ))}
@@ -1076,7 +1082,7 @@ function ManualBudgetDialog({ open, onClose, commessaId, summary, onDone }: any)
               ["extra_non_approvati", "Extra non approvati"],
               ["costi_previsti", "Costi previsti"],
               ["costi_impegnati", "Costi impegnati"],
-              ["costi_sostenuti", "Costi sostenuti"],
+              ["costi_sostenuti", "Costi sostenuti inseriti a mano"],
               ["costi_residui_stimati", "Costi residui stimati"],
             ].map(([k, l]) => (
               <div key={k}>

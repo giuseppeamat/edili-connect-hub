@@ -1,4 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
+import { useSegnalaModifiche } from "@/hooks/use-modifiche-non-salvate";
+import { invalidaCostiCommesse } from "@/lib/costi-sostenuti";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -74,6 +76,7 @@ export function PersonaleSection({
 
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [dirty, setDirty] = useState(false);
+  useSegnalaModifiche(dirty && !readOnly);
   const [recalcOpen, setRecalcOpen] = useState(false);
   const [anteprima, setAnteprima] = useState<any[] | null>(null);
   const [confermaRicalcolo, setConfermaRicalcolo] = useState<{ righe: Draft[] } | null>(null);
@@ -94,7 +97,7 @@ export function PersonaleSection({
   /** I costi personale alimentano rapportino, commessa, budget e dashboard. */
   const invalidaAggregati = () => {
     qc.invalidateQueries({ queryKey: personaleKey });
-    qc.invalidateQueries({ queryKey: rapportiniKeys.all });
+    qc.invalidateQueries({ queryKey: rapportiniKeys.all }); invalidaCostiCommesse(qc);
     qc.invalidateQueries({ queryKey: rapportiniKeys.modifiche(rapportinoId) });
     qc.invalidateQueries({ queryKey: ["rapportino", rapportinoId, "costi"] });
     qc.invalidateQueries({ queryKey: ["commesse-board"] });

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useSegnalaModifiche } from "@/hooks/use-modifiche-non-salvate";
+import { invalidaCostiCommesse } from "@/lib/costi-sostenuti";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
@@ -38,7 +40,11 @@ import { rapportiniKeys } from "@/lib/rapportini.keys";
 const passi = ["Commessa e data", "Chi c’era", "Ripartisci ore", "Riepilogo"];
 const fmt = (h: number) => `${h.toLocaleString("it-IT", { maximumFractionDigits: 2 })} h`;
 const oggi = () => new Date().toLocaleDateString("sv-SE");
-export function MobileRapportino({ rapportinoId }: { rapportinoId?: string }) {
+export function MobileRapportino({ rapportinoId, embedded }: {
+  rapportinoId?: string;
+  /** Dentro la commessa: resta nella pagina e torna all'elenco della commessa. */
+  embedded?: { onExit: () => void };
+}) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const read = useServerFn(getRapportinoMobile);
@@ -137,6 +143,7 @@ export function MobileRapportino({ rapportinoId }: { rapportinoId?: string }) {
   const signature = JSON.stringify({ bozza, commessa, data });
   const latest = useRef(signature);
   latest.current = signature;
+  useSegnalaModifiche(ready && canEdit && !!commessa && !!saved.current && signature !== saved.current);
   const persist = (finalizza = false, invia = false) => {
     const captured = signature;
     const snapshot = bozza;
@@ -168,7 +175,7 @@ export function MobileRapportino({ rapportinoId }: { rapportinoId?: string }) {
           saved.current = JSON.stringify({ bozza: aligned, commessa, data });
         } else saved.current = captured;
         setStatus(r.stato === "inviato" ? "Rapportino inviato" : "Bozza salvata sul server");
-        qc.invalidateQueries({ queryKey: rapportiniKeys.all });
+        qc.invalidateQueries({ queryKey: rapportiniKeys.all }); invalidaCostiCommesse(qc);
         if (!rapportinoId)
           await navigate({ to: "/rapportini/mobile", search: { id }, replace: true });
         if (finalizza || invia) toast.success(invia ? "Rapportino inviato" : "Bozza salvata");
@@ -252,13 +259,17 @@ export function MobileRapportino({ rapportinoId }: { rapportinoId?: string }) {
       await persistRef.current();
       if (latest.current !== saved.current) return;
     }
-    await navigate({ to: "/rapportini" });
+    if (embedded) embedded.onExit();
+    else await navigate({ to: "/rapportini" });
   };
   if (readError)
     return (
       <div className="p-4 text-destructive">
         {readError.message}
-        <Button variant="outline" onClick={() => navigate({ to: "/rapportini" })}>
+        <Button
+          variant="outline"
+          onClick={() => (embedded ? embedded.onExit() : navigate({ to: "/rapportini" }))}
+        >
           Indietro
         </Button>
       </div>
@@ -267,12 +278,16 @@ export function MobileRapportino({ rapportinoId }: { rapportinoId?: string }) {
     <div
       ref={shell}
       data-testid="rapportino-mobile"
-      className="fixed inset-x-0 top-[var(--mobile-top,0px)] z-50 flex h-[var(--mobile-height,100dvh)] flex-col bg-background md:relative md:top-0 md:z-auto md:mx-auto md:h-[85dvh] md:max-w-xl md:border md:rounded-md"
+      className={
+        embedded
+          ? "relative flex h-[calc(100dvh-6rem)] min-h-[30rem] w-full min-w-0 flex-col overflow-hidden rounded-md border bg-background"
+          : "fixed inset-x-0 top-[var(--mobile-top,0px)] z-50 flex h-[var(--mobile-height,100dvh)] flex-col bg-background md:relative md:top-0 md:z-auto md:mx-auto md:h-[85dvh] md:max-w-xl md:border md:rounded-md"
+      }
     >
       <header className="shrink-0 border-b px-4 py-3">
         <div className="flex items-center gap-3">
           <Button
-            aria-label="Torna ai rapportini"
+            aria-label={embedded ? "Tutti i rapportini della commessa" : "Torna ai rapportini"}
             size="icon"
             variant="ghost"
             className="size-11 shrink-0"

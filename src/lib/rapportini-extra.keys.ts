@@ -1,3 +1,5 @@
+import { invalidaCostiCommesse } from "@/lib/costi-sostenuti";
+
 /**
  * Query keys per bolle, materiali, prezzi e subappaltatori.
  * Nessuna invalidazione globale: usare sempre queste chiavi.
@@ -29,6 +31,7 @@ export function invalidaArchivioBolle(
   qc.invalidateQueries({ queryKey: ["documenti"] });
   qc.invalidateQueries({ queryKey: ["materiali", "prezzi"] });
   qc.invalidateQueries({ queryKey: ["audit"] });
+  invalidaCostiCommesse(qc);
 }
 
 /** Un costo extra tocca rapportino, commessa, budget e dashboard. */
@@ -46,4 +49,5 @@ export function invalidaCostiExtra(
   qc.invalidateQueries({ queryKey: ["commessa-budget-summary"] });
   qc.invalidateQueries({ queryKey: ["commessa-budget-voci"] });
   qc.invalidateQueries({ queryKey: ["materiali", "prezzi"] });
+  invalidaCostiCommesse(qc);
 }

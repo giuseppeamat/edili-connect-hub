@@ -1,5 +1,16 @@
-import { useState, useEffect } from "react";
-import { Link } from "@tanstack/react-router";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { invalidaCostiCommesse } from "@/lib/costi-sostenuti";
+import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { AvvisoNonApprovati } from "@/components/commesse/avviso-non-approvati";
+import { RapportinoDetail } from "@/components/rapportini/rapportino-detail";
+import {
+  lasciaRapportino, modificheNonSalvate, posizioneRapportino, searchRapportino,
+} from "@/lib/rapportino-navigazione";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -43,33 +54,91 @@ function fullName(r: any) {
   return s || r?.email || "Utente";
 }
 
-export function CommessaRapportiniTab({ commessaId, commessaClosed, commessaArchived }: {
+/** Posizione dell'elenco e ultimo rapportino aperto, per commessa (solo in memoria). */
+const posizioniElenco = new Map<string, { top: number; ultimo: string | null }>();
+
+function contenitoreScorrimento(el: HTMLElement | null): HTMLElement | null {
+  let p = el?.parentElement ?? null;
+  while (p) {
+    const o = getComputedStyle(p).overflowY;
+    if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight) return p;
+    p = p.parentElement;
+  }
+  return (document.scrollingElement as HTMLElement | null) ?? null;
+}
+
+export function CommessaRapportiniTab({ commessaId, commessaClosed, commessaArchived, selectedId, rtab, avviso }: {
   commessaId: string;
   commessaClosed?: boolean;
   commessaArchived?: boolean;
+  /** Rapportino aperto dentro la commessa (dall'indirizzo della pagina). */
+  selectedId?: string | null;
+  /** Scheda interna del rapportino aperto. */
+  rtab?: string;
+  /** Avviso sui rapportini non ancora approvati. */
+  avviso?: string | null;
 }) {
   const qc = useQueryClient();
   const user = useCurrentUser();
   const [open, setOpen] = useState(false);
+  const elencoRef = useRef<HTMLDivElement>(null);
 
   const listFn = useServerFn(listCommessaRapportini);
   const key = rapportiniKeys.byCommessa(commessaId);
-  const { data = [] } = useQuery({
+  const { data = [], isLoading } = useQuery({
     queryKey: key,
     queryFn: async () => await listFn({ data: { commessa_id: commessaId, includeArchived: true } }),
   });
 
   const invalidate = () => {
-    qc.invalidateQueries({ queryKey: rapportiniKeys.all });
+    qc.invalidateQueries({ queryKey: rapportiniKeys.all }); invalidaCostiCommesse(qc);
   };
 
   const canCreate = !commessaClosed && !commessaArchived && !!user.userId;
   const rows = data as any[];
 
+  // Tornando all'elenco si ritrova la stessa posizione (e la riga appena vista).
+  const ultimo = posizioniElenco.get(commessaId)?.ultimo ?? null;
+  useLayoutEffect(() => {
+    if (selectedId) {
+      const prev = posizioniElenco.get(commessaId);
+      posizioniElenco.set(commessaId, { top: prev?.top ?? -1, ultimo: selectedId });
+      return;
+    }
+    const saved = posizioniElenco.get(commessaId);
+    if (!saved || rows.length === 0) return;
+    const box = contenitoreScorrimento(elencoRef.current);
+    if (saved.top >= 0 && box) box.scrollTop = saved.top;
+    else if (saved.ultimo)
+      elencoRef.current
+        ?.querySelector(`[data-rapportino-id="${saved.ultimo}"]`)
+        ?.scrollIntoView({ block: "center" });
+    posizioniElenco.set(commessaId, { top: -1, ultimo: saved.ultimo });
+  }, [selectedId, commessaId, rows.length]);
+
+  const ricordaPosizione = () => {
+    const box = contenitoreScorrimento(elencoRef.current);
+    posizioniElenco.set(commessaId, { top: box?.scrollTop ?? -1, ultimo: ultimo });
+  };
+
+  if (selectedId) {
+    return (
+      <RapportinoNellaCommessa
+        commessaId={commessaId}
+        rapportinoId={selectedId}
+        rtab={rtab ?? "riepilogo"}
+        ids={rows.map((r) => String(r.id))}
+        loading={isLoading}
+      />
+    );
+  }
+
   return (
+    <div ref={elencoRef} className="min-w-0 space-y-3">
+      {avviso && <AvvisoNonApprovati testo={avviso} />}
     <Card>
       <CardContent className="p-0">
-        <div className="p-3 flex justify-between items-center border-b">
+        <div className="p-3 flex flex-wrap justify-between items-center gap-2 border-b">
           <div className="text-sm text-muted-foreground">Rapportini della commessa ({rows.length})</div>
           {canCreate && (
             <Dialog open={open} onOpenChange={setOpen}>
@@ -84,7 +153,8 @@ export function CommessaRapportiniTab({ commessaId, commessaClosed, commessaArch
             </Dialog>
           )}
         </div>
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-sm">
           <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
             <tr>
               <th className="text-left p-3">Data</th>
@@ -99,19 +169,147 @@ export function CommessaRapportiniTab({ commessaId, commessaClosed, commessaArch
           </thead>
           <tbody>
             {rows.map((r) => (
-              <RowActions key={r.id} row={r} onDone={invalidate} />
+              <RowActions
+                key={r.id}
+                row={r}
+                commessaId={commessaId}
+                ultimo={r.id === ultimo}
+                onOpen={ricordaPosizione}
+                onDone={invalidate}
+              />
             ))}
             {rows.length === 0 && (
               <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Nessun rapportino</td></tr>
             )}
           </tbody>
         </table>
+        </div>
       </CardContent>
     </Card>
+    </div>
   );
 }
 
-function RowActions({ row, onDone }: any) {
+/** Dettaglio di un rapportino dentro la commessa, con precedente/successivo. */
+function RapportinoNellaCommessa({ commessaId, rapportinoId, rtab, ids, loading }: {
+  commessaId: string;
+  rapportinoId: string;
+  rtab: string;
+  ids: string[];
+  loading: boolean;
+}) {
+  const navigate = useNavigate();
+  const pos = posizioneRapportino(ids, rapportinoId);
+
+  // Modifiche non salvate: conferma prima di lasciare questo rapportino.
+  const blocco = useBlocker({
+    shouldBlockFn: ({ current, next }) =>
+      modificheNonSalvate.presenti() && lasciaRapportino(current, next),
+    enableBeforeUnload: () => modificheNonSalvate.presenti(),
+    withResolver: true,
+  });
+
+  const elenco = { tab: "rapportini" } as const;
+  const linkCls =
+    "min-h-11 md:min-h-9 aria-disabled:pointer-events-none aria-disabled:opacity-50";
+
+  return (
+    <div className="min-w-0" data-testid="rapportino-nella-commessa">
+      <nav
+        aria-label="Rapportini della commessa"
+        className="mb-4 grid grid-cols-[minmax(0,1fr)] gap-2 rounded-md border bg-card p-2 md:flex md:items-center md:justify-between"
+      >
+        <Button asChild variant="ghost" size="sm" className={`justify-start ${linkCls}`}>
+          <Link to="/commesse/$commessaId" params={{ commessaId }} search={elenco} resetScroll={false}>
+            <ArrowLeft className="mr-1 h-4 w-4 shrink-0" />
+            <span className="truncate">Tutti i rapportini della commessa</span>
+          </Link>
+        </Button>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 md:flex">
+          <Button asChild variant="outline" size="sm" className={linkCls}>
+            <Link
+              to="/commesse/$commessaId"
+              params={{ commessaId }}
+              search={searchRapportino(pos.precedenteId ?? rapportinoId, rtab)}
+              disabled={!pos.precedenteId}
+              resetScroll={false}
+            >
+              <ChevronLeft className="mr-1 h-4 w-4 shrink-0" />Precedente
+            </Link>
+          </Button>
+          <span
+            aria-live="polite"
+            data-testid="rapportino-posizione"
+            className="whitespace-nowrap text-center text-sm tabular-nums text-muted-foreground"
+          >
+            {pos.posizione > 0 ? pos.etichetta : loading ? "…" : "—"}
+          </span>
+          <Button asChild variant="outline" size="sm" className={linkCls}>
+            <Link
+              to="/commesse/$commessaId"
+              params={{ commessaId }}
+              search={searchRapportino(pos.successivoId ?? rapportinoId, rtab)}
+              disabled={!pos.successivoId}
+              resetScroll={false}
+            >
+              Successivo<ChevronRight className="ml-1 h-4 w-4 shrink-0" />
+            </Link>
+          </Button>
+        </div>
+      </nav>
+
+      {!loading && pos.posizione === 0 ? (
+        <Card>
+          <CardContent className="p-6 text-sm text-muted-foreground">
+            Questo rapportino non è tra quelli della commessa, oppure non è più disponibile.
+          </CardContent>
+        </Card>
+      ) : (
+        <RapportinoDetail
+          key={rapportinoId}
+          rapportinoId={rapportinoId}
+          embedded={{
+            tab: rtab,
+            onTabChange: (t) =>
+              void navigate({
+                to: "/commesse/$commessaId",
+                params: { commessaId },
+                search: searchRapportino(rapportinoId, t),
+                replace: true,
+                resetScroll: false,
+              }),
+            onBack: () =>
+              void navigate({
+                to: "/commesse/$commessaId",
+                params: { commessaId },
+                search: elenco,
+                resetScroll: false,
+              }),
+          }}
+        />
+      )}
+
+      <AlertDialog open={blocco.status === "blocked"}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Modifiche non salvate</AlertDialogTitle>
+            <AlertDialogDescription>
+              In questo rapportino ci sono modifiche non salvate. Se continui andranno perse.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => blocco.reset?.()}>Resta qui</AlertDialogCancel>
+            <AlertDialogAction onClick={() => blocco.proceed?.()}>
+              Continua senza salvare
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+function RowActions({ row, commessaId, ultimo, onOpen, onDone }: any) {
   const qc = useQueryClient();
   const [archOpen, setArchOpen] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -119,17 +317,20 @@ function RowActions({ row, onDone }: any) {
   const isAnomaly = oreAnomale(row);
   const arch = useMutation({
     mutationFn: async () => await archFn({ data: { id: row.id, expected_updated_at: row.updated_at, motivazione: motivo.trim() } }),
-    onSuccess: () => { toast.success("Rapportino archiviato"); setArchOpen(false); setMotivo(""); qc.invalidateQueries({ queryKey: rapportiniKeys.all }); onDone?.(); },
+    onSuccess: () => { toast.success("Rapportino archiviato"); setArchOpen(false); setMotivo(""); qc.invalidateQueries({ queryKey: rapportiniKeys.all }); invalidaCostiCommesse(qc); onDone?.(); },
     onError: (e: any) => toast.error(e.message),
   });
   return (
     <tr
-      className={`border-t hover:bg-muted/40 ${row.archived_at ? "opacity-60" : ""}`}
+      data-rapportino-id={row.id}
+      className={`border-t hover:bg-muted/40 ${row.archived_at ? "opacity-60" : ""} ${ultimo ? "bg-primary/5" : ""}`}
     >
       <td className="p-3">
         <Link
-          to="/rapportini/$rapportinoId"
-          params={{ rapportinoId: row.id }}
+          to="/commesse/$commessaId"
+          params={{ commessaId }}
+          search={searchRapportino(row.id)}
+          onClick={onOpen}
           className="block font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
         >
           {dateIt(row.data)}
@@ -137,8 +338,10 @@ function RowActions({ row, onDone }: any) {
       </td>
       <td className="p-3">
         <Link
-          to="/rapportini/$rapportinoId"
-          params={{ rapportinoId: row.id }}
+          to="/commesse/$commessaId"
+          params={{ commessaId }}
+          search={searchRapportino(row.id)}
+          onClick={onOpen}
           className="block text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
         >
           {fullName(row.user)}
@@ -157,8 +360,10 @@ function RowActions({ row, onDone }: any) {
       </td>
       <td className="p-3 text-muted-foreground truncate max-w-xs">
         <Link
-          to="/rapportini/$rapportinoId"
-          params={{ rapportinoId: row.id }}
+          to="/commesse/$commessaId"
+          params={{ commessaId }}
+          search={searchRapportino(row.id)}
+          onClick={onOpen}
           className="block truncate text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
         >
           {row.descrizione_lavori ?? row.lavorazione ?? "—"}
@@ -295,7 +500,7 @@ export function NewRapportinoDialog({ commessaId, onCreated, onClose, allowComme
     },
     onSuccess: () => {
       toast.success("Rapportino creato");
-      qc.invalidateQueries({ queryKey: rapportiniKeys.all });
+      qc.invalidateQueries({ queryKey: rapportiniKeys.all }); invalidaCostiCommesse(qc);
       qc.invalidateQueries({ queryKey: ["dashboard"] });
       onCreated();
     },

@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { invalidaCostiCommesse } from "@/lib/costi-sostenuti";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
@@ -84,7 +85,7 @@ function RapportiniPage() {
     } }),
     onSuccess: () => {
       toast.success("Rapportino archiviato");
-      qc.invalidateQueries({ queryKey: rapportiniKeys.all });
+      qc.invalidateQueries({ queryKey: rapportiniKeys.all }); invalidaCostiCommesse(qc);
       setArchTarget(null); setArchMotivo("");
     },
     onError: (e: any) => toast.error(e.message),

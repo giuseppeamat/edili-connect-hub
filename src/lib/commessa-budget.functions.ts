@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { applicaCosti, fetchCostiSostenuti } from "@/lib/costi-sostenuti";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { mapServerError } from "@/lib/server-error-mapper";
@@ -151,7 +152,13 @@ export const getCommessaBudgetSummary = createServerFn({ method: "POST" })
       const numero_voci_archiviate = rows.filter((r: any) => r.archived_at).length;
       const numero_voci_locked = rows.filter((r: any) => r.is_locked && !r.archived_at).length;
 
-      return { ...(c as any), numero_voci_attive, numero_voci_archiviate, numero_voci_locked };
+      // Costi sostenuti dalla fonte unica; `costi_sostenuti` resta la parte
+      // registrata sulla commessa, cioè quella che il modulo di modifica salva.
+      const voce = (await fetchCostiSostenuti(context.supabase, [data.commessa_id])).get(data.commessa_id);
+      return {
+        ...applicaCosti(c as any, voce),
+        numero_voci_attive, numero_voci_archiviate, numero_voci_locked,
+      };
     } catch (e) {
       throw new Error(mapServerError(e));
     }

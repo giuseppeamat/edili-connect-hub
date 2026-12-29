@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { invalidaCostiCommesse } from "@/lib/costi-sostenuti";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -208,7 +209,7 @@ export function ModificaRapportinoDialog({
           `${res.righe_tariffa_mancante + res.righe_conflitto} righe personale senza tariffa valida alla nuova data (stato aggiornato).`,
         );
       }
-      qc.invalidateQueries({ queryKey: rapportiniKeys.all });
+      qc.invalidateQueries({ queryKey: rapportiniKeys.all }); invalidaCostiCommesse(qc);
       qc.invalidateQueries({ queryKey: rapportiniKeys.modifiche(rapportino.id) });
       qc.invalidateQueries({ queryKey: ["rapportino", rapportino.id, "costi"] });
       qc.invalidateQueries({ queryKey: extraKeys.riepilogo(rapportino.id) });

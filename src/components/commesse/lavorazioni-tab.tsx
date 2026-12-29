@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { searchRapportino } from "@/lib/rapportino-navigazione";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -287,7 +288,7 @@ function DettaglioSheet({ commessaId, econ, isMobile, d, onClose }: {
                 <ul className="divide-y rounded-md border">
                   {q.data.rapportini.map((r) => (
                     <li key={r.id}>
-                      <Link to="/rapportini/$rapportinoId" params={{ rapportinoId: r.id }} className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] gap-2 px-3 py-2 hover:bg-muted/40">
+                      <Link to="/commesse/$commessaId" params={{ commessaId }} search={searchRapportino(r.id)} className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] gap-2 px-3 py-2 hover:bg-muted/40">
                         <span className="min-w-0"><span className="font-medium">{dateIt(r.data)}</span><span className="block truncate text-xs text-muted-foreground">{r.persone || "—"}</span></span>
                         <span className="shrink-0 text-right tabular-nums">{ore(r.ore)}{econ && r.costo !== undefined && <span className="block text-xs">{eur(r.costo)}</span>}</span>
                       </Link>
