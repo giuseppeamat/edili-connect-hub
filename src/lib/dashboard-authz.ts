@@ -46,7 +46,7 @@ export function commesseSelect(canEcon: boolean): string {
   const base =
     "id, codice, denominazione, stato, avanzamento_pct, data_fine_prevista, responsabile_id, archived_at";
   return canEcon
-    ? "id, codice, denominazione, stato, avanzamento_pct, data_fine_prevista, responsabile_id, costi_sostenuti, costi_previsti, budget_costi, ricavi_previsti, importo, margine_previsto, archived_at"
+    ? "id, codice, denominazione, stato, avanzamento_pct, data_fine_prevista, responsabile_id, costi_sostenuti, costi_previsti, budget_costi, ricavi_previsti, importo, margine_previsto, budget_modalita, importo_contratto, ricavi_acquisiti, extra_approvati, costi_impegnati, costi_residui_stimati, costo_aggiornato, ricavi_aggiornati, margine_aggiornato, archived_at"
     : base;
 }
 

@@ -92,6 +92,10 @@ export function totaleManodopera(index: Map<string, CostiCommessa>, commessaIds:
 
 export type EconomiaCommessa = {
   budget_modalita?: string | null;
+  importo?: number | string | null;
+  importo_contratto?: number | string | null;
+  ricavi_acquisiti?: number | string | null;
+  extra_approvati?: number | string | null;
   costi_sostenuti?: number | string | null;
   costi_impegnati?: number | string | null;
   costi_residui_stimati?: number | string | null;
@@ -107,10 +111,15 @@ export type EconomiaCommessa = {
 
 export type Derivati = {
   costo_aggiornato: number;
-  margine_aggiornato: number;
-  margine_percentuale_aggiornato: number;
+  /** Solo budget manuale: ricavi usati per il margine (null = non disponibili). */
+  ricavi_aggiornati?: number | null;
+  /** null = "n.d.": mancano sia i ricavi acquisiti sia il contratto. */
+  margine_aggiornato: number | null;
+  margine_percentuale_aggiornato: number | null;
   scostamento_costi: number;
-  scostamento_margine: number;
+  scostamento_margine: number | null;
+  /** true quando il margine aggiornato non si può calcolare e va mostrato "n.d.". */
+  margine_aggiornato_nd: boolean;
 };
 
 /** Formula del budget: sostenuto + impegnato non ancora sostenuto + residuo stimato. */
@@ -118,28 +127,62 @@ export function costoAggiornato(sostenuti: number, impegnati: number, residui: n
   return round2(sostenuti + Math.max(impegnati - sostenuti, 0) + residui);
 }
 
+/** Importo presente e maggiore di zero, altrimenti null ("vuoto"). */
+const pieno = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === "") return null;
+  const x = Number(v);
+  return Number.isFinite(x) && x > 0 ? x : null;
+};
+
+/**
+ * Ricavi aggiornati del budget manuale, calcolati in lettura:
+ * ricavi acquisiti + extra approvati; se i ricavi acquisiti sono vuoti si usa
+ * l'importo del contratto (o l'importo della commessa) + extra approvati.
+ * null quando mancano sia i ricavi acquisiti sia il contratto.
+ */
+export function ricaviAggiornatiManuale(c: EconomiaCommessa): number | null {
+  const base = pieno(c.ricavi_acquisiti) ?? pieno(c.importo_contratto) ?? pieno(c.importo);
+  if (base === null) return null;
+  return round2(base + n(c.extra_approvati));
+}
+
 /**
  * Valori derivati con il nuovo totale dei costi sostenuti, senza toccare i dati.
- * - Budget manuale: costo aggiornato con la formula del budget applicata al totale.
+ * - Budget manuale: costo aggiornato con la formula del budget applicata al
+ *   totale; margine aggiornato = ricavi aggiornati (vedi sopra) − costo
+ *   aggiornato, percentuale sugli stessi ricavi; "n.d." se i ricavi mancano.
  * - Budget analitico: il costo aggiornato è la somma voce per voce, quindi si
- *   aggiunge solo la parte che le voci non contengono (materiali e subappalti).
- * Margine e scostamenti si spostano dello stesso aumento di costo.
- * Restituisce null quando il totale coincide con il valore registrato:
- * in quel caso restano validi i valori salvati.
+ *   aggiunge solo la parte che le voci non contengono (materiali e subappalti);
+ *   margine e scostamenti si spostano dello stesso aumento di costo.
+ * Restituisce null quando il totale coincide con il valore registrato (nessun
+ * costo dai rapportini): in quel caso restano validi i valori salvati.
  */
 export function derivaEconomia(c: EconomiaCommessa, totale: number): Derivati | null {
   const registrati = n(c.costi_sostenuti);
   if (round2(totale) === round2(registrati)) return null;
   const imp = n(c.costi_impegnati);
   const res = n(c.costi_residui_stimati);
-  const prima = c.budget_modalita === "analitico"
-    ? (c.costo_aggiornato === null || c.costo_aggiornato === undefined
-        ? costoAggiornato(registrati, imp, res)
-        : n(c.costo_aggiornato))
-    : costoAggiornato(registrati, imp, res);
-  const dopo = c.budget_modalita === "analitico"
-    ? round2(prima + (totale - registrati))
-    : costoAggiornato(totale, imp, res);
+
+  if (c.budget_modalita !== "analitico") {
+    const dopo = costoAggiornato(totale, imp, res);
+    const ricavi = ricaviAggiornatiManuale(c);
+    const margine = ricavi === null ? null : round2(ricavi - dopo);
+    return {
+      costo_aggiornato: dopo,
+      ricavi_aggiornati: ricavi,
+      margine_aggiornato: margine,
+      margine_percentuale_aggiornato:
+        margine === null || ricavi === null ? null : round2((margine / ricavi) * 100),
+      scostamento_costi: round2(dopo - n(c.costi_previsti)),
+      scostamento_margine: margine === null ? null : round2(margine - n(c.margine_previsto)),
+      margine_aggiornato_nd: margine === null,
+    };
+  }
+
+  const prima = c.costo_aggiornato === null || c.costo_aggiornato === undefined
+    ? costoAggiornato(registrati, imp, res)
+    : n(c.costo_aggiornato);
+  const dopo = round2(prima + (totale - registrati));
   const delta = dopo - prima;
   const ricavi = n(c.ricavi_aggiornati);
   const margPrima = c.margine_aggiornato === null || c.margine_aggiornato === undefined
@@ -152,6 +195,7 @@ export function derivaEconomia(c: EconomiaCommessa, totale: number): Derivati | 
     margine_percentuale_aggiornato: ricavi > 0 ? round2((margine / ricavi) * 100) : 0,
     scostamento_costi: round2(dopo - n(c.costi_previsti)),
     scostamento_margine: round2(margine - n(c.margine_previsto)),
+    margine_aggiornato_nd: false,
   };
 }
 
@@ -160,13 +204,23 @@ export function derivaEconomia(c: EconomiaCommessa, totale: number): Derivati | 
  * `costi_sostenuti` resta la parte registrata sulla commessa (è ciò che il
  * modulo di modifica del budget salva); il totale sta in `costi_sostenuti_totale`.
  */
+type ValoriDerivati = {
+  [K in Exclude<keyof Derivati, "margine_aggiornato_nd">]?: number | string | null;
+} & { margine_aggiornato_nd?: boolean };
+
+export type CommessaConCosti<T> = Omit<T, keyof Derivati> & ValoriDerivati & {
+  costi_sostenuti_totale: number | null;
+  costi_dettaglio: CostiSostenuti | null;
+  rapportini_non_approvati: RapportiniNonApprovati;
+};
+
 export function applicaCosti<T extends EconomiaCommessa>(
   commessa: T,
   voce: CostiCommessa | null | undefined,
-): T & { costi_sostenuti_totale: number | null; costi_dettaglio: CostiSostenuti | null; rapportini_non_approvati: RapportiniNonApprovati } {
+): CommessaConCosti<T> {
   const nonApprovati = voce?.nonApprovati ?? { numero: 0, ore: 0 };
   if (!voce?.costi) {
-    return { ...commessa, costi_sostenuti_totale: null, costi_dettaglio: null, rapportini_non_approvati: nonApprovati };
+    return { ...commessa, costi_sostenuti_totale: null, costi_dettaglio: null, rapportini_non_approvati: nonApprovati } as CommessaConCosti<T>;
   }
   const derivati = derivaEconomia(commessa, voce.costi.totale);
   return {
@@ -175,7 +229,7 @@ export function applicaCosti<T extends EconomiaCommessa>(
     costi_sostenuti_totale: voce.costi.totale,
     costi_dettaglio: voce.costi,
     rapportini_non_approvati: nonApprovati,
-  };
+  } as CommessaConCosti<T>;
 }
 
 const oreIt = (v: number) =>

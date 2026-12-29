@@ -6,6 +6,7 @@ import {
   derivaEconomia,
   indiceCosti,
   normalizzaCosti,
+  ricaviAggiornatiManuale,
   totaleCosti,
   totaleManodopera,
   type CostiSostenutiRow,
@@ -74,13 +75,15 @@ describe("valori derivati in lettura con il nuovo totale", () => {
   it("budget manuale: formula del budget applicata al totale", () => {
     const d = derivaEconomia(
       { budget_modalita: "manuale", costi_sostenuti: 0, costi_impegnati: 500, costi_residui_stimati: 200,
-        costi_previsti: 2000, ricavi_aggiornati: 3000, margine_previsto: 1000, margine_aggiornato: 2300 },
+        costi_previsti: 2000, ricavi_acquisiti: 3000, ricavi_aggiornati: 3000, margine_previsto: 1000,
+        margine_aggiornato: 2300 },
       800,
     );
-    // prima: 0 + 500 + 200 = 700; dopo: 800 + 0 + 200 = 1000
+    // costo aggiornato: 800 + 0 + 200 = 1000; margine: 3000 − 1000
     expect(d).toEqual({
-      costo_aggiornato: 1000, margine_aggiornato: 2000, margine_percentuale_aggiornato: 66.67,
-      scostamento_costi: -1000, scostamento_margine: 1000,
+      costo_aggiornato: 1000, ricavi_aggiornati: 3000, margine_aggiornato: 2000,
+      margine_percentuale_aggiornato: 66.67, scostamento_costi: -1000, scostamento_margine: 1000,
+      margine_aggiornato_nd: false,
     });
     expect(costoAggiornato(800, 500, 200)).toBe(1000);
   });
@@ -112,14 +115,15 @@ describe("valori derivati in lettura con il nuovo totale", () => {
   it("la parte inserita a mano resta distinta e non viene sostituita dal totale", () => {
     const c = applicaCosti(
       { budget_modalita: "manuale", costi_sostenuti: 300, costi_impegnati: 0, costi_residui_stimati: 0,
-        costi_previsti: 1000, ricavi_aggiornati: 0, margine_previsto: 0, margine_aggiornato: -300 },
+        costi_previsti: 1000, ricavi_acquisiti: 1500, ricavi_aggiornati: 0, margine_previsto: 0,
+        margine_aggiornato: -300 },
       normalizzaCosti(riga({ manodopera: 700, altri_costi: 300, totale: 1000 })),
     );
     expect(c.costi_sostenuti).toBe(300); // ciò che il modulo di modifica salva
     expect(c.costi_sostenuti_totale).toBe(1000);
     expect(c.costi_dettaglio?.altriCosti).toBe(300);
     expect(c.costi_dettaglio?.daRapportini).toBe(700);
-    expect(c.margine_aggiornato).toBe(-1000);
+    expect(c.margine_aggiornato).toBe(500);
   });
 
   it("avviso di superamento costi calcolato sul totale", () => {
@@ -127,6 +131,91 @@ describe("valori derivati in lettura con il nuovo totale", () => {
     expect(commessaAlerts(base).some((a) => a.code === "budget_superato")).toBe(false);
     const conTotale = { ...base, costi_sostenuti: 1200 };
     expect(commessaAlerts(conTotale).some((a) => a.code === "budget_superato")).toBe(true);
+  });
+});
+
+describe("margine aggiornato del budget manuale", () => {
+  const base = {
+    budget_modalita: "manuale", costi_sostenuti: 0, costi_impegnati: 0, costi_residui_stimati: 0,
+    costi_previsti: 800, margine_previsto: 200,
+  };
+  const rapportini = normalizzaCosti(riga({ manodopera: 400, materiali: 100, totale: 500 }));
+
+  it("ricavi acquisiti presenti: acquisiti + extra approvati − costo aggiornato", () => {
+    const c = applicaCosti(
+      { ...base, ricavi_acquisiti: 900, extra_approvati: 100, importo_contratto: 5000, ricavi_aggiornati: 1000,
+        margine_aggiornato: 1000 },
+      rapportini,
+    );
+    expect(c.ricavi_aggiornati).toBe(1000);
+    expect(c.costo_aggiornato).toBe(500);
+    expect(c.margine_aggiornato).toBe(500);
+    expect(c.margine_percentuale_aggiornato).toBe(50);
+    expect(c.margine_aggiornato_nd).toBe(false);
+  });
+
+  it("ricavi acquisiti vuoti: contratto + extra approvati, anche se i ricavi salvati sono 0", () => {
+    const c = applicaCosti(
+      { ...base, ricavi_acquisiti: null, extra_approvati: 200, importo_contratto: 1800, importo: 9999,
+        ricavi_aggiornati: 0, margine_aggiornato: 0 },
+      rapportini,
+    );
+    expect(c.ricavi_aggiornati).toBe(2000);
+    expect(c.margine_aggiornato).toBe(1500); // commessa in utile: non esce negativo
+    expect(c.margine_percentuale_aggiornato).toBe(75);
+    expect(c.scostamento_margine).toBe(1300);
+  });
+
+  it("senza contratto usa l'importo della commessa", () => {
+    expect(ricaviAggiornatiManuale({ ricavi_acquisiti: null, importo_contratto: null, importo: 700, extra_approvati: 50 })).toBe(750);
+    expect(ricaviAggiornatiManuale({ ricavi_acquisiti: 0, importo_contratto: "1200.00", extra_approvati: null })).toBe(1200);
+  });
+
+  it("costi oltre i ricavi: il margine negativo resta negativo", () => {
+    const c = applicaCosti(
+      { ...base, ricavi_acquisiti: 300, extra_approvati: 100, importo_contratto: 5000 },
+      rapportini,
+    );
+    expect(c.margine_aggiornato).toBe(-100);
+    expect(c.margine_percentuale_aggiornato).toBe(-25);
+    expect(commessaAlerts({ stato: "in_corso", responsabile_id: "x", ...c }).some((a) => a.code === "margine_negativo")).toBe(true);
+  });
+
+  it("senza costi dai rapportini restano i valori salvati", () => {
+    const c = applicaCosti(
+      { ...base, ricavi_acquisiti: null, importo_contratto: 1000, ricavi_aggiornati: null, margine_aggiornato: 200,
+        margine_percentuale_aggiornato: null },
+      normalizzaCosti(riga({})),
+    );
+    expect(c.margine_aggiornato).toBe(200);
+    expect(c.ricavi_aggiornati).toBeNull();
+    expect(c.margine_aggiornato_nd).toBeUndefined();
+  });
+
+  it("mancano ricavi acquisiti e contratto: n.d., mai un margine negativo, nessun avviso", () => {
+    const c = applicaCosti(
+      { ...base, ricavi_acquisiti: null, importo_contratto: null, importo: 0, extra_approvati: 300,
+        ricavi_aggiornati: 0, margine_aggiornato: 0 },
+      rapportini,
+    );
+    expect(c.margine_aggiornato_nd).toBe(true);
+    expect(c.margine_aggiornato).toBeNull();
+    expect(c.margine_percentuale_aggiornato).toBeNull();
+    expect(c.scostamento_margine).toBeNull();
+    expect(c.costo_aggiornato).toBe(500);
+    expect(commessaAlerts({ stato: "in_corso", responsabile_id: "x", ...c }).some((a) => a.code === "margine_negativo")).toBe(false);
+  });
+
+  it("budget analitico: resta la regola di prima, i ricavi non vengono ricalcolati", () => {
+    const c = applicaCosti(
+      { ...base, budget_modalita: "analitico", costi_sostenuti: 400, costo_aggiornato: 600, importo_contratto: 9000,
+        ricavi_acquisiti: null, ricavi_aggiornati: 1000, margine_aggiornato: 400 },
+      normalizzaCosti(riga({ budget_modalita: "analitico", manodopera: 400, materiali: 100, totale: 500 })),
+    );
+    expect(c.ricavi_aggiornati).toBe(1000);
+    expect(c.costo_aggiornato).toBe(700);
+    expect(c.margine_aggiornato).toBe(300);
+    expect(c.margine_aggiornato_nd).toBe(false);
   });
 });
 

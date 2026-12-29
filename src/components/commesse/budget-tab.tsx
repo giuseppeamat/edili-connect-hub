@@ -417,6 +417,8 @@ function FilterSelect({
 // ---------------------------------------------------------------------------
 function KpiGrid({ s }: { s: any }) {
   const det = s?.costi_dettaglio as { altriCosti: number; daRapportini: number } | null | undefined;
+  // "n.d." quando mancano sia i ricavi acquisiti sia il contratto.
+  const nd = s?.margine_aggiornato_nd === true;
   const cards: { label: string; value: string; tone?: "neg" | "pos"; hint?: string }[] = [
     { label: "Ricavi previsti", value: displayEur(s?.ricavi_previsti) },
     { label: "Ricavi aggiornati", value: displayEur(s?.ricavi_aggiornati) },
@@ -430,12 +432,12 @@ function KpiGrid({ s }: { s: any }) {
     { label: "Costi residui stimati", value: displayEur(s?.costi_residui_stimati) },
     { label: "Costo aggiornato", value: displayEur(s?.costo_aggiornato) },
     { label: "Margine previsto", value: displayEur(s?.margine_previsto), tone: Number(s?.margine_previsto ?? 0) < 0 ? "neg" : "pos" },
-    { label: "Margine aggiornato", value: displayEur(s?.margine_aggiornato), tone: Number(s?.margine_aggiornato ?? 0) < 0 ? "neg" : "pos" },
+    { label: "Margine aggiornato", value: nd ? "n.d." : displayEur(s?.margine_aggiornato), tone: Number(s?.margine_aggiornato ?? 0) < 0 ? "neg" : "pos" },
     { label: "Margine %", value: displayPct(s?.margine_percentuale) },
-    { label: "Margine % aggiornato", value: displayPct(s?.margine_percentuale_aggiornato) },
+    { label: "Margine % aggiornato", value: nd ? "n.d." : displayPct(s?.margine_percentuale_aggiornato) },
     { label: "Scostamento costi", value: displayEur(s?.scostamento_costi), tone: Number(s?.scostamento_costi ?? 0) > 0 ? "neg" : undefined },
     { label: "Scostamento ricavi", value: displayEur(s?.scostamento_ricavi), tone: Number(s?.scostamento_ricavi ?? 0) < 0 ? "neg" : undefined },
-    { label: "Scostamento margine", value: displayEur(s?.scostamento_margine), tone: Number(s?.scostamento_margine ?? 0) < 0 ? "neg" : undefined },
+    { label: "Scostamento margine", value: nd ? "n.d." : displayEur(s?.scostamento_margine), tone: Number(s?.scostamento_margine ?? 0) < 0 ? "neg" : undefined },
   ];
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">

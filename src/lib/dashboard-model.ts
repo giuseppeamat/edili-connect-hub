@@ -76,6 +76,7 @@ export type CommessaAlertInput = {
   costi_sostenuti?: number | string | null;
   costi_previsti?: number | string | null;
   budget_costi?: number | string | null;
+  margine_aggiornato?: number | string | null;
 };
 
 const ATTIVE = new Set(["pianificata", "in_corso", "sospesa"]);
@@ -129,6 +130,11 @@ export function commessaAlerts(c: CommessaAlertInput, today = new Date()): Comme
         severity: "attenzione",
       });
     }
+  }
+  // Margine aggiornato già calcolato in lettura (stesso valore di Panoramica e Budget);
+  // se non è disponibile ("n.d.") non si segnala nulla.
+  if (c.margine_aggiornato !== null && c.margine_aggiornato !== undefined && Number(c.margine_aggiornato) < 0) {
+    out.push({ code: "margine_negativo", label: "Margine aggiornato negativo", severity: "critico" });
   }
   return out;
 }

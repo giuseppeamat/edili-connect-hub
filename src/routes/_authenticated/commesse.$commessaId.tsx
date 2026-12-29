@@ -422,7 +422,7 @@ function PanoramicaTab({ d, canEdit, canAssignResp, onDone }: any) {
               )}
 
               <dt className="text-muted-foreground">Margine previsto</dt><dd className="font-medium">{eur(c.margine_previsto)}</dd>
-              <dt className="text-muted-foreground">Margine aggiornato</dt><dd>{eur(c.margine_aggiornato)}</dd>
+              <dt className="text-muted-foreground">Margine aggiornato</dt><dd>{(c as { margine_aggiornato_nd?: boolean }).margine_aggiornato_nd ? "n.d." : eur(c.margine_aggiornato)}</dd>
               <dt className="text-muted-foreground">Margine %</dt><dd>{c.margine_percentuale != null ? `${Number(c.margine_percentuale).toFixed(2)}%` : "—"}</dd>
             </dl>
           </CardContent>

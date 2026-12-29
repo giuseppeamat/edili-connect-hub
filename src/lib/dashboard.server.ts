@@ -5,7 +5,7 @@
  */
 import { mapServerError } from "@/lib/server-error-mapper";
 import { normalizzaPendente, type ManodoperaPendente } from "@/lib/costi-propagazione";
-import { fetchCostiSostenuti, totaleCosti, totaleManodopera } from "@/lib/costi-sostenuti";
+import { applicaCosti, fetchCostiSostenuti, totaleCosti, totaleManodopera } from "@/lib/costi-sostenuti";
 
 import {
   commessaAlerts,
@@ -130,8 +130,10 @@ export async function runDashboardOperativa({
       const costiIdx =
         canEcon && canCosti ? await fetchCostiSostenuti(context.supabase, null) : null;
       const conCosti = (c: any) => {
-        const tot = costiIdx?.get(c.id)?.costi?.totale;
-        return tot === undefined ? c : { ...c, costi_sostenuti: tot };
+        const voce = costiIdx?.get(c.id);
+        if (!voce?.costi) return c;
+        // Stesso margine aggiornato di Panoramica e Budget, poi il totale per gli avvisi sui costi.
+        return { ...applicaCosti(c, voce), costi_sostenuti: voce.costi.totale };
       };
 
       // ── Commesse critiche

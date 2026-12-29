@@ -128,7 +128,7 @@ export const getCommessaBudgetSummary = createServerFn({ method: "POST" })
         .from("commesse")
         .select([
           "id", "organization_id", "preventivo_id", "updated_at", "closed_at", "archived_at",
-          "budget_modalita", "budget_calcolato_at",
+          "budget_modalita", "budget_calcolato_at", "importo", "importo_contratto",
           "ricavi_previsti", "ricavi_acquisiti", "extra_approvati", "extra_non_approvati", "ricavi_aggiornati",
           "costi_previsti", "costi_impegnati", "costi_sostenuti", "costi_residui_stimati", "costo_aggiornato",
           "margine_previsto", "margine_aggiornato", "margine_percentuale", "margine_percentuale_aggiornato",
