@@ -228,9 +228,10 @@ function RapportinoNellaCommessa({ commessaId, rapportinoId, rtab, ids, loading 
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 md:flex">
           <Button asChild variant="outline" size="sm" className={linkCls}>
             <Link
+              from="/commesse/$commessaId"
               to="/commesse/$commessaId"
               params={{ commessaId }}
-              search={searchRapportino(pos.precedenteId ?? rapportinoId, rtab)}
+              search={(prev) => searchRapportino(pos.precedenteId ?? rapportinoId, prev.rtab ?? rtab)}
               disabled={!pos.precedenteId}
               resetScroll={false}
             >
@@ -246,9 +247,10 @@ function RapportinoNellaCommessa({ commessaId, rapportinoId, rtab, ids, loading 
           </span>
           <Button asChild variant="outline" size="sm" className={linkCls}>
             <Link
+              from="/commesse/$commessaId"
               to="/commesse/$commessaId"
               params={{ commessaId }}
-              search={searchRapportino(pos.successivoId ?? rapportinoId, rtab)}
+              search={(prev) => searchRapportino(pos.successivoId ?? rapportinoId, prev.rtab ?? rtab)}
               disabled={!pos.successivoId}
               resetScroll={false}
             >
