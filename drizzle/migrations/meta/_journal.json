@@ -148,6 +148,13 @@
       "when": 1798559624325,
       "tag": "0020_costi_sostenuti_commesse",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798562828307,
+      "tag": "0021_prezziario_impresa",
+      "breakpoints": true
     }
   ]
 }

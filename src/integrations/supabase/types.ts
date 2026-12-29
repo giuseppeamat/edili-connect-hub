@@ -2937,6 +2937,7 @@ export type Database = {
           ore_previste: number | null
           organization_id: string
           preventivo_id: string
+          prezziario_snapshot_id: string | null
           prezzo_unitario: number
           quantita: number
           ricarico_pct: number
@@ -2976,6 +2977,7 @@ export type Database = {
           ore_previste?: number | null
           organization_id: string
           preventivo_id: string
+          prezziario_snapshot_id?: string | null
           prezzo_unitario?: number
           quantita?: number
           ricarico_pct?: number
@@ -3014,6 +3016,7 @@ export type Database = {
           ore_previste?: number | null
           organization_id?: string
           preventivo_id?: string
+          prezziario_snapshot_id?: string | null
           prezzo_unitario?: number
           quantita?: number
           ricarico_pct?: number
@@ -3057,6 +3060,13 @@ export type Database = {
             columns: ["preventivo_id", "organization_id"]
             isOneToOne: false
             referencedRelation: "preventivi"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "preventivo_voci_prezziario_snapshot_fk"
+            columns: ["prezziario_snapshot_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "prezziario_snapshot"
             referencedColumns: ["id", "organization_id"]
           },
         ]
@@ -3123,6 +3133,161 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "preventivo_voci"
             referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
+      prezziario_snapshot: {
+        Row: {
+          codice: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          organization_id: string
+          prezziario_voce_id: string | null
+          prezzo_listino_cciaa: number | null
+          prezzo_massimo_sconto: number | null
+          prezzo_minimo: number | null
+          prezzo_preventivo: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          codice?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          organization_id: string
+          prezziario_voce_id?: string | null
+          prezzo_listino_cciaa?: number | null
+          prezzo_massimo_sconto?: number | null
+          prezzo_minimo?: number | null
+          prezzo_preventivo?: number | null
+        }
+        Update: {
+          codice?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          organization_id?: string
+          prezziario_voce_id?: string | null
+          prezzo_listino_cciaa?: number | null
+          prezzo_massimo_sconto?: number | null
+          prezzo_minimo?: number | null
+          prezzo_preventivo?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prezziario_snapshot_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prezziario_snapshot_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prezziario_snapshot_voce_fk"
+            columns: ["prezziario_voce_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "prezziario_voci"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
+      prezziario_voci: {
+        Row: {
+          archived_at: string | null
+          archived_by: string | null
+          capitolo: string | null
+          codice: string
+          codice_norm: string
+          created_at: string
+          created_by: string | null
+          descrizione: string
+          id: string
+          ordine: number
+          organization_id: string
+          prezzo_listino_cciaa: number | null
+          prezzo_massimo_sconto: number | null
+          prezzo_minimo: number | null
+          prezzo_preventivo: number | null
+          unita_misura: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
+          capitolo?: string | null
+          codice?: string
+          codice_norm?: string
+          created_at?: string
+          created_by?: string | null
+          descrizione: string
+          id?: string
+          ordine?: number
+          organization_id: string
+          prezzo_listino_cciaa?: number | null
+          prezzo_massimo_sconto?: number | null
+          prezzo_minimo?: number | null
+          prezzo_preventivo?: number | null
+          unita_misura?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          archived_at?: string | null
+          archived_by?: string | null
+          capitolo?: string | null
+          codice?: string
+          codice_norm?: string
+          created_at?: string
+          created_by?: string | null
+          descrizione?: string
+          id?: string
+          ordine?: number
+          organization_id?: string
+          prezzo_listino_cciaa?: number | null
+          prezzo_massimo_sconto?: number | null
+          prezzo_minimo?: number | null
+          prezzo_preventivo?: number | null
+          unita_misura?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prezziario_voci_archived_by_fkey"
+            columns: ["archived_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prezziario_voci_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prezziario_voci_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prezziario_voci_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -4314,6 +4479,22 @@ export type Database = {
         Args: { _preventivo_id: string; _totale_ricavo: number }
         Returns: number
       }
+      _prezziario_import_righe: {
+        Args: { _voci: Json }
+        Returns: {
+          capitolo: string
+          codice: string
+          codice_norm: string
+          descrizione: string
+          occ: number
+          ord: number
+          p_cciaa: number
+          p_max: number
+          p_min: number
+          p_prev: number
+          unita_misura: string
+        }[]
+      }
       _rap_bolla_guard: {
         Args: { _rapportino_id: string }
         Returns: {
@@ -4469,6 +4650,15 @@ export type Database = {
           voci_aggiunte: number
         }[]
       }
+      add_voci_da_prezziario_preventivo: {
+        Args: {
+          _categoria_id: string
+          _nuova_categoria: string
+          _preventivo_id: string
+          _righe: Json
+        }
+        Returns: Json
+      }
       admin_set_member_active: {
         Args: { _active: boolean; _actor: string; _org: string; _user: string }
         Returns: undefined
@@ -4570,6 +4760,10 @@ export type Database = {
       archive_organization_member: { Args: { _id: string }; Returns: undefined }
       archive_personale_costo_orario: {
         Args: { _expected_updated_at: string; _id: string }
+        Returns: string
+      }
+      archive_prezziario_voce: {
+        Args: { _expected_updated_at: string; _id: string; _restore?: boolean }
         Returns: string
       }
       archive_rapportino: {
@@ -5087,6 +5281,11 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      get_preventivo_prezziario: {
+        Args: { _preventivo_id: string }
+        Returns: Json
+      }
+      get_prezziario: { Args: { _include_archived?: boolean }; Returns: Json }
       get_rapportino_bolle: { Args: { _rapportino_id: string }; Returns: Json }
       get_rapportino_costi_riepilogo: {
         Args: { _rapportino_id: string }
@@ -5176,6 +5375,10 @@ export type Database = {
           sottovoci_catalogo_create: number
           voci_importate: number
         }[]
+      }
+      import_prezziario: {
+        Args: { _archivia_assenti?: boolean; _atteso?: Json; _voci: Json }
+        Returns: Json
       }
       is_access_active: {
         Args: { _org: string; _user: string }
@@ -5268,6 +5471,7 @@ export type Database = {
           visibile: boolean
         }[]
       }
+      prezziario_codice_norm: { Args: { _val: string }; Returns: string }
       recalculate_commessa_avanzamento: {
         Args: { _commessa_id: string }
         Returns: number
@@ -5477,6 +5681,24 @@ export type Database = {
           id: string
           is_default: boolean
           nome: string
+          updated_at: string
+        }[]
+      }
+      save_prezziario_voce: {
+        Args: {
+          _capitolo?: string
+          _codice?: string
+          _descrizione?: string
+          _expected_updated_at?: string
+          _id?: string
+          _prezzo_listino_cciaa?: number
+          _prezzo_massimo_sconto?: number
+          _prezzo_minimo?: number
+          _prezzo_preventivo?: number
+          _unita_misura?: string
+        }
+        Returns: {
+          id: string
           updated_at: string
         }[]
       }
