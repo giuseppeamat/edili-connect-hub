@@ -1,6 +1,8 @@
-# Costi commesse, rapportini nella commessa, ricerca materiali
-- [x] A) Fonte unica dei costi sostenuti (migrazione 0020) usata da elenco, Panoramica, Budget e dashboard; avviso rapportini non approvati; valori attesi confermati.
-- [x] B) Rapportino dentro la commessa con precedente/successivo, stato nell'indirizzo, conferma con modifiche non salvate, link dalla scheda Lavorazioni.
-- [x] C) Ricerca in Materiali e prezzi (anagrafica, storico, menu materiale con ricerca).
-- [x] 469 test verdi (30 nuovi), tipi e build verdi, prove SQL annullate e browser desktop/390px senza salvare.
-- [ ] Non provato con salvataggi reali: aggiornamento dei costi dopo approvazione/modifica/annullamento (solo collegato nel codice).
+# Prezziario dell'impresa
+- [x] Modulo separato dal catalogo e dal riconoscimento dell'import computi; prezzi solo via RPC con controllo economico.
+- [x] Import Excel con intestazioni riconosciute, scelta manuale colonne, capitoli, segnalazioni, confronto per codice, archiviazione solo su conferma e atomicità.
+- [x] Scheda Prezziario: ricerca, aggiunta/modifica/archiviazione/ripristino e testo completo.
+- [x] Preventivo in bozza: selezione multipla, quantità/prezzi, categoria esistente/nuova, varianti, avvisi, ripristino della copia di prezzo.
+- [x] Duplicazione e nuova versione conservano collegamento e quattro prezzi; nessun costo/ora derivato dai prezzi di vendita.
+- [x] Prove sulla sola demo con dati inventati: import e modifiche reali, atomicità, permessi diretti, copie/versioni; browser 1280/390px.
+- [x] Controlli finali: 499 test verdi, tipi e build verdi; rimossi i soli dati inventati di prova.

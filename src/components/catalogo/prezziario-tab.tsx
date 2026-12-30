@@ -220,7 +220,7 @@ export function PrezziarioTab() {
         onOpenChange={(open) => setVoceDialog((p) => ({ ...p, open }))}
       />
       {canManage && canSeePrices && (
-        <PrezziarioImportDialog attuali={attive} open={importOpen} onOpenChange={setImportOpen} />
+        <PrezziarioImportDialog attuali={attive} revisione={data?.revisione ?? ""} open={importOpen} onOpenChange={setImportOpen} />
       )}
     </div>
   );

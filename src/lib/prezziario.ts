@@ -30,6 +30,7 @@ export type VocePrezziario = DatiVocePrezziario & {
 export type PrezziarioPayload = {
   can_see_prices: boolean;
   can_manage: boolean;
+  revisione: string;
   voci: VocePrezziario[];
 };
 
@@ -287,4 +288,14 @@ export function confrontaPrezziario<A extends DatiVocePrezziario, N extends Dati
     out.assenti.push(...lista.slice(usate.get(k) ?? 0));
   }
   return out;
+}
+
+/**
+ * Copia/nuova versione: conserva il collegamento alla copia immutabile dei
+ * quattro prezzi del momento e il titolo breve. Non rilegge mai il listino.
+ */
+export function copiaPrezziarioVoce(v: { prezziario_snapshot_id?: string | null; titolo_breve?: string | null }): {
+  prezziario_snapshot_id: string | null; titolo_breve: string | null;
+} {
+  return { prezziario_snapshot_id: v.prezziario_snapshot_id ?? null, titolo_breve: v.titolo_breve ?? null };
 }

@@ -1,3 +1,4 @@
+import { copiaPrezziarioVoce } from "@/lib/prezziario";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -401,7 +402,7 @@ export const duplicateVoce = createServerFn({ method: "POST" })
     const ordine = ((maxRow?.ordine as number | undefined) ?? -1) + 1;
     const { id: _, created_at: __, updated_at: ___, importo_netto, costo_totale, margine, margine_pct, totale, ...rest } = v as any;
     const { data: created, error } = await context.supabase.from("preventivo_voci").insert({
-      ...rest, ordine, descrizione: `${rest.descrizione} (copia)`,
+      ...rest, ...copiaPrezziarioVoce(v), ordine, descrizione: `${rest.descrizione} (copia)`,
       catalogo_sottovoce_id: rest.costo_stimato ? null : rest.catalogo_sottovoce_id,
     }).select("id").single();
     if (error) throw error;
@@ -528,8 +529,7 @@ export const duplicatePreventivo = createServerFn({ method: "POST" })
             costo_noli_previsto: v.costo_noli_previsto ?? null,
             costo_subappalti_previsto: v.costo_subappalti_previsto ?? null,
             // Prezziario: la copia conserva titolo breve, collegamento e prezzi del momento.
-            titolo_breve: v.titolo_breve ?? null,
-            prezziario_snapshot_id: v.prezziario_snapshot_id ?? null,
+            ...copiaPrezziarioVoce(v),
           };
         });
         const { error: vErr } = await context.supabase.from("preventivo_voci").insert(rows);

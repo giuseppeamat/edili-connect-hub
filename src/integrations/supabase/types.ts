@@ -4495,6 +4495,7 @@ export type Database = {
           unita_misura: string
         }[]
       }
+      _prezziario_revisione: { Args: { _org: string }; Returns: string }
       _rap_bolla_guard: {
         Args: { _rapportino_id: string }
         Returns: {

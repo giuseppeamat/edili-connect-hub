@@ -28,6 +28,9 @@ import {
   getCatalogoLavorazioni,
   linkCategoriaPreventivoCatalogo,
 } from "@/lib/catalogo.functions";
+import { CercaPrezziarioDialog } from "@/components/preventivi/cerca-prezziario-dialog";
+import { getPreventivoPrezziario, prezziarioKeys } from "@/lib/prezziario.functions";
+import { avvisoPrezzo, formatPrezzo } from "@/lib/prezziario";
 import { AggiungiDaCatalogoDialog } from "@/components/preventivi/aggiungi-da-catalogo-dialog";
 import { ImportaComputoDialog } from "@/components/preventivi/importa-computo-dialog";
 import { StimaCostiDialog } from "@/components/preventivi/stima-costi-dialog";
@@ -87,6 +90,11 @@ function PreventivoEditor() {
   const convertFn = useServerFn(convertToCommessa);
   const generatePdfFn = useServerFn(generatePreventivoPdfFn);
   const getCatalogoFn = useServerFn(getCatalogoLavorazioni);
+  const getPrezziVoceFn = useServerFn(getPreventivoPrezziario);
+  const { data: prezziVoce } = useQuery({
+    queryKey: prezziarioKeys.preventivo(id),
+    queryFn: () => getPrezziVoceFn({ data: { preventivo_id: id } }),
+  });
   const linkCatCatalogoFn = useServerFn(linkCategoriaPreventivoCatalogo);
   const getTariffaFn = useServerFn(getCostoOrarioMedioPrevisto);
   const { data: tariffaData } = useQuery({
@@ -152,6 +160,7 @@ function PreventivoEditor() {
     qc.invalidateQueries({ queryKey: ["preventivo", id] });
     qc.invalidateQueries({ queryKey: ["preventivo-cat", id] });
     qc.invalidateQueries({ queryKey: ["preventivo-voci", id] });
+    qc.invalidateQueries({ queryKey: prezziarioKeys.preventivo(id) });
     qc.invalidateQueries({ queryKey: ["preventivo-voci-dettagli", id] });
     qc.invalidateQueries({ queryKey: ["preventivi"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
@@ -291,6 +300,7 @@ function PreventivoEditor() {
                   canSeeCosts={catalogo?.can_see_costs === true}
                   onDone={invalidateAll}
                 />
+                {canStima && <CercaPrezziarioDialog preventivoId={id} categorie={categorie as { id: string; titolo: string }[]} onDone={invalidateAll} />}
                 <ImportaComputoDialog
                   mode="existing"
                   preventivoId={id}
@@ -308,6 +318,7 @@ function PreventivoEditor() {
               cat={cat}
               voci={voci.filter((v: any) => v.categoria_id === cat.id)}
               dettagliByVoce={vociDettagli}
+              prezziVoce={prezziVoce?.can_see_prices ? prezziVoce.voci : []}
               macrovociCatalogo={catalogo?.macrovoci ?? []}
               onLinkCatalogo={(macroId: string | null) =>
                 linkCatCatalogoFn({ data: { categoria_id: cat.id, macrovoce_id: macroId } })
@@ -415,7 +426,7 @@ function AddCategoriaButton({ preventivoId, disabled, onDone, upsertFn }: any) {
   );
 }
 
-function CategoriaCard({ cat, voci, dettagliByVoce, macrovociCatalogo, onLinkCatalogo, preventivoId, readOnly, defaultTariffa, defaultIva, onChanged, onDeleteCat, onMoveCat, upsertVoceFn, deleteVoceFn, moveVoceFn, duplicateVoceFn }: any) {
+function CategoriaCard({ cat, voci, dettagliByVoce, prezziVoce = [], macrovociCatalogo, onLinkCatalogo, preventivoId, readOnly, defaultTariffa, defaultIva, onChanged, onDeleteCat, onMoveCat, upsertVoceFn, deleteVoceFn, moveVoceFn, duplicateVoceFn }: any) {
   const linkedMacro = (macrovociCatalogo ?? []).find((m: any) => m.id === cat.catalogo_macrovoce_id);
   return (
     <Card>
@@ -491,6 +502,7 @@ function CategoriaCard({ cat, voci, dettagliByVoce, macrovociCatalogo, onLinkCat
             {voci.map((v: any) => (
               <VoceRow
                 key={v.id} v={v} readOnly={readOnly} defaultTariffa={defaultTariffa}
+                prezzi={(prezziVoce as any[]).find((p) => p.voce_id === v.id) ?? null}
                 dettagli={(dettagliByVoce ?? []).filter((d: any) => d.voce_id === v.id)}
                 onSave={(patch: any) => upsertVoceFn({ data: {
                   id: v.id, preventivo_id: preventivoId, categoria_id: cat.id,
@@ -519,7 +531,7 @@ function CategoriaCard({ cat, voci, dettagliByVoce, macrovociCatalogo, onLinkCat
   );
 }
 
-function VoceRow({ v, dettagli = [], readOnly, defaultTariffa, onSave, onDelete, onMove, onDuplicate }: any) {
+function VoceRow({ v, prezzi = null, dettagli = [], readOnly, defaultTariffa, onSave, onDelete, onMove, onDuplicate }: any) {
   const [edit, setEdit] = useState(false);
   const [showPrev, setShowPrev] = useState(false);
   const isMobile = useIsMobile();
@@ -528,6 +540,8 @@ function VoceRow({ v, dettagli = [], readOnly, defaultTariffa, onSave, onDelete,
   const [showDettagli, setShowDettagli] = useState(false);
   const [f, setF] = useState<any>(v);
   useEffect(() => setF(v), [v]);
+  const avviso = avvisoPrezzo(edit ? f.prezzo_unitario : v.prezzo_unitario, edit ? f.sconto_pct : v.sconto_pct, prezzi);
+  const ripristinabile = prezzi?.prezzo_preventivo !== null && prezzi?.prezzo_preventivo !== undefined;
   const hasLongDesc = Boolean(v.titolo_breve && v.descrizione && v.descrizione !== v.titolo_breve);
   if (!edit) {
     return (
@@ -543,6 +557,12 @@ function VoceRow({ v, dettagli = [], readOnly, defaultTariffa, onSave, onDelete,
             <span>{hasLongDesc && !showFullDesc ? v.titolo_breve : v.descrizione}</span>
             {v.costo_stimato && <Badge variant="secondary">Costo stimato</Badge>}
           </div>
+          {avviso && <p className={`text-xs ${avviso.livello === "minimo" ? "font-semibold text-destructive" : "text-amber-700 dark:text-amber-400"}`}>{avviso.testo}</p>}
+          {!readOnly && ripristinabile && (
+            <button type="button" className="text-xs underline text-muted-foreground" onClick={() => onSave({ prezzo_unitario: prezzi.prezzo_preventivo })?.catch?.(() => {})}>
+              Ripristina prezzo del prezziario
+            </button>
+          )}
           {(
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <button type="button" onClick={() => setShowPrev((s) => !s)} className="underline hover:text-foreground" aria-expanded={showPrev}>
@@ -577,7 +597,7 @@ function VoceRow({ v, dettagli = [], readOnly, defaultTariffa, onSave, onDelete,
         <TableCell>{v.unita_misura ?? "—"}</TableCell>
         <TableCell className="text-right">{Number(v.quantita).toFixed(2)}</TableCell>
         <TableCell className="text-right">{eur(v.costo_unitario)}</TableCell>
-        <TableCell className="text-right">{eur(v.prezzo_unitario)}</TableCell>
+        <TableCell className="text-right">{v.prezziario_snapshot_id ? formatPrezzo(Number(v.prezzo_unitario)) : eur(v.prezzo_unitario)}</TableCell>
         <TableCell className="text-right">{Number(v.sconto_pct).toFixed(0)}</TableCell>
         <TableCell className="text-right font-medium">{eur(v.importo_netto)}</TableCell>
         <TableCell className="text-right tabular-nums">{v.ore_previste != null ? `${fmtNumIt(Number(v.ore_previste))} h` : "—"}</TableCell>
@@ -615,11 +635,17 @@ function VoceRow({ v, dettagli = [], readOnly, defaultTariffa, onSave, onDelete,
   }
   return (
     <TableRow>
-      <TableCell><Textarea rows={2} value={f.descrizione ?? ""} onChange={e => setF({ ...f, descrizione: e.target.value })} /></TableCell>
+      <TableCell>
+        <Textarea rows={2} value={f.descrizione ?? ""} onChange={e => setF({ ...f, descrizione: e.target.value })} />
+        {avviso && <p className={`mt-1 text-xs ${avviso.livello === "minimo" ? "font-semibold text-destructive" : "text-amber-700 dark:text-amber-400"}`}>{avviso.testo}</p>}
+      </TableCell>
       <TableCell><Input value={f.unita_misura ?? ""} onChange={e => setF({ ...f, unita_misura: e.target.value })} className="w-full text-center" /></TableCell>
       <TableCell><Input type="number" step="0.01" value={f.quantita ?? 0} onChange={e => setF({ ...f, quantita: e.target.value })} className="w-full text-right" /></TableCell>
       <TableCell><Input type="number" step="0.01" value={f.costo_unitario ?? 0} disabled={prev.hasPrevisti} title={prev.hasPrevisti ? "Calcolato dal previsto" : undefined} onChange={e => setF({ ...f, costo_unitario: e.target.value, costo_stimato: false })} className="w-full text-right" /></TableCell>
-      <TableCell><Input type="number" step="0.01" value={f.prezzo_unitario ?? 0} onChange={e => setF({ ...f, prezzo_unitario: e.target.value })} className="w-full text-right" /></TableCell>
+      <TableCell>
+        <Input type="number" inputMode="decimal" step="0.0001" value={f.prezzo_unitario ?? 0} onChange={e => setF({ ...f, prezzo_unitario: e.target.value })} className="w-full text-right" />
+        {ripristinabile && <button type="button" className="mt-1 text-xs underline text-muted-foreground" onClick={() => setF({ ...f, prezzo_unitario: prezzi.prezzo_preventivo })}>Ripristina prezzo del prezziario</button>}
+      </TableCell>
       <TableCell><Input type="number" step="0.01" value={f.sconto_pct ?? 0} onChange={e => setF({ ...f, sconto_pct: e.target.value })} className="w-full text-right" /></TableCell>
       <TableCell className="text-right text-muted-foreground text-xs">auto</TableCell>
       <TableCell className="text-right text-muted-foreground text-xs">{v.ore_previste != null ? `${fmtNumIt(Number(v.ore_previste))} h` : "—"}</TableCell>

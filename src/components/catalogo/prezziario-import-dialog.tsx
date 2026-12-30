@@ -38,9 +38,10 @@ function Numero({ n, testo, tono }: { n: number; testo: string; tono?: "avviso" 
   );
 }
 
-export function PrezziarioImportDialog({ attuali, open, onOpenChange }: {
+export function PrezziarioImportDialog({ attuali, revisione, open, onOpenChange }: {
   /** Voci attive del prezziario, con i prezzi: servono al confronto per codice. */
   attuali: VocePrezziario[];
+  revisione: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -54,9 +55,10 @@ export function PrezziarioImportDialog({ attuali, open, onOpenChange }: {
   const [colonneManuali, setColonneManuali] = useState<MappaColonne>({});
   const [archivia, setArchivia] = useState(false);
   const [lettura, setLettura] = useState(false);
+  const [limiteVoci, setLimiteVoci] = useState(30);
 
   const reset = () => {
-    setFileName(""); setFogli([]); setFoglio(0); setRigaManuale(undefined); setColonneManuali({}); setArchivia(false);
+    setFileName(""); setFogli([]); setFoglio(0); setRigaManuale(undefined); setColonneManuali({}); setArchivia(false); setLimiteVoci(30);
     if (input.current) input.current.value = "";
   };
 
@@ -92,7 +94,7 @@ export function PrezziarioImportDialog({ attuali, open, onOpenChange }: {
         data: {
           voci: datiDaImportare(analisi.voci),
           archivia_assenti: archivia,
-          atteso: { nuove: confronto.nuove.length, modificate: confronto.modificate.length, assenti: confronto.assenti.length },
+          atteso: { nuove: confronto.nuove.length, modificate: confronto.modificate.length, assenti: confronto.assenti.length, revisione },
         },
       });
     },
@@ -258,6 +260,7 @@ export function PrezziarioImportDialog({ attuali, open, onOpenChange }: {
                         </ul>
                       </details>
                     )}
+                    {(analisi.scartate.length > 0 || analisi.vociConPrezziNonValidi > 0) && <p className="text-sm text-destructive">Correggi nel file le righe non importabili o i prezzi non validi, poi ricaricalo: non verrà salvata nessuna voce finché ci sono errori.</p>}
                     {analisi.scartate.length > 0 && (
                       <details className="rounded-md border border-destructive/40 px-3 py-2 text-sm">
                         <summary className="cursor-pointer text-destructive">Righe non importabili ({analisi.scartate.length})</summary>
@@ -268,6 +271,21 @@ export function PrezziarioImportDialog({ attuali, open, onOpenChange }: {
                     )}
                   </section>
 
+                  <details className="rounded-md border px-3 py-2 text-sm">
+                    <summary className="cursor-pointer">Vedi le voci del file ({analisi.voci.length})</summary>
+                    <ul className="mt-2 divide-y">
+                      {analisi.voci.slice(0, limiteVoci).map((v) => (
+                        <li key={v.riga} className="space-y-1 py-2">
+                          <div className="flex flex-wrap justify-between gap-2"><span className="font-mono text-xs">{v.codice || "(senza codice)"}</span><span className="text-xs text-muted-foreground">Riga {v.riga} · {v.unita_misura ?? "U.M. da completare"}</span></div>
+                          <p className="text-xs text-muted-foreground">{v.capitolo}</p>
+                          <details><summary className="cursor-pointer break-words text-xs">{v.descrizione.slice(0, 150)}{v.descrizione.length > 150 ? "…" : ""}</summary><p className="mt-1 whitespace-pre-line break-words text-sm">{v.descrizione}</p></details>
+                          <dl className="grid grid-cols-2 gap-1 text-xs sm:grid-cols-4">{CAMPI_PREZZO.map((c) => <div key={c.campo}><dt className="text-muted-foreground">{c.etichetta}</dt><dd className="tabular-nums">{formatPrezzo(v[c.campo])}</dd></div>)}</dl>
+                          {v.daCompletare && <Badge variant="outline">Da completare</Badge>}
+                        </li>
+                      ))}
+                    </ul>
+                    {analisi.voci.length > limiteVoci && <Button variant="outline" className="mt-2" onClick={() => setLimiteVoci((n) => n + 30)}>Mostra altre voci del file</Button>}
+                  </details>
                   <section className="space-y-2" aria-label="Confronto con il prezziario attuale">
                     <h3 className="text-sm font-medium">Rispetto al prezziario attuale</h3>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -341,7 +359,7 @@ export function PrezziarioImportDialog({ attuali, open, onOpenChange }: {
 
         <DialogFooter className="shrink-0 border-t p-4">
           <Button type="button" variant="outline" onClick={() => { reset(); onOpenChange(false); }}>Annulla</Button>
-          <Button type="button" disabled={!analisi?.pronta || !confronto || conferma.isPending} onClick={() => conferma.mutate()}>
+          <Button type="button" disabled={!analisi?.pronta || analisi.scartate.length > 0 || analisi.vociConPrezziNonValidi > 0 || !confronto || conferma.isPending} onClick={() => conferma.mutate()}>
             {conferma.isPending ? "Importazione…" : analisi?.pronta ? `Conferma importazione (${analisi.voci.length} voci)` : "Conferma importazione"}
           </Button>
         </DialogFooter>

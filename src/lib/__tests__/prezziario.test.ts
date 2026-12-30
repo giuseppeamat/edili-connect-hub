@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { extractText } from "unpdf";
 import {
-  avvisoPrezzo, cercaPrezziario, codiceBaseVariante, confrontaPrezziario, daCompletare, formatPrezzo,
+  avvisoPrezzo, cercaPrezziario, copiaPrezziarioVoce, codiceBaseVariante, confrontaPrezziario, daCompletare, formatPrezzo,
   indicizzaPrezziario, prezzoNettoVoce, testiVarianti, titoloBreveVoce, type DatiVocePrezziario,
 } from "@/lib/prezziario";
 import {
@@ -262,4 +262,14 @@ it("il PDF cliente non contiene prezzi interni né avvisi del prezziario", async
   const { text } = await extractText(await generatePreventivoPdf(input), { mergePages: true });
   expect(text).toContain("Demolizione di tramezzi");
   expect(text).not.toMatch(/18,57|12,34|14,29|massimo sconto|prezzo minimo|CCIAA|listino|prezziario|11111111/i);
+});
+
+describe("prezziario: copia delle voci nei preventivi", () => {
+  it("duplicazione: conserva collegamento ai quattro prezzi originali e titolo distintivo", () => {
+    const originale = { prezziario_snapshot_id: "copiaprezzi-originale", titolo_breve: "Demolizione — spessore da 8 a 12 cm" };
+    expect(copiaPrezziarioVoce(originale)).toEqual(originale);
+  });
+  it("una voce vecchia non riceve collegamenti o prezzi dal listino", () => {
+    expect(copiaPrezziarioVoce({})).toEqual({ prezziario_snapshot_id: null, titolo_breve: null });
+  });
 });

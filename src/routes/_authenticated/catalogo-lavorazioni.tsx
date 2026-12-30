@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { PrezziarioTab } from "@/components/catalogo/prezziario-tab";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -38,17 +40,39 @@ import {
 import { MacrovoceDialog, SottovoceDialog } from "@/components/catalogo/catalogo-dialogs";
 
 export const Route = createFileRoute("/_authenticated/catalogo-lavorazioni")({
+  validateSearch: (search: Record<string, unknown>): { tab?: string } =>
+    typeof search["tab"] === "string" && search["tab"] === "prezziario" ? { tab: "prezziario" } : {},
   head: () => ({
     meta: [
-      { title: "Catalogo lavorazioni — CantiereOS" },
+      { title: "Catalogo lavorazioni e Prezziario — CantiereOS" },
+      { property: "og:title", content: "Catalogo lavorazioni e Prezziario — CantiereOS" },
+      { property: "og:description", content: "Catalogo e prezziario aziendale per i preventivi." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       {
         name: "description",
         content: "Elenco macrovoci e sottovoci di lavorazione aziendali con sinonimi e valori di riferimento.",
       },
     ],
   }),
-  component: CatalogoLavorazioniPage,
+  component: CatalogoPage,
 });
+
+function CatalogoPage() {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const tab = search.tab ?? "lavorazioni";
+  return (
+    <div className="min-w-0 space-y-4">
+      <PageHeader title="Catalogo lavorazioni" description="Lavorazioni e prezziario dell'impresa: due elenchi separati." />
+      <Tabs value={tab} onValueChange={(v) => navigate({ to: ".", search: v === "prezziario" ? { tab: v } : {} })}>
+        <TabsList><TabsTrigger value="lavorazioni">Lavorazioni</TabsTrigger><TabsTrigger value="prezziario">Prezziario</TabsTrigger></TabsList>
+        <TabsContent value="lavorazioni"><CatalogoLavorazioniPage /></TabsContent>
+        <TabsContent value="prezziario"><PrezziarioTab /></TabsContent>
+      </Tabs>
+    </div>
+  );
+}
 
 function CatalogoLavorazioniPage() {
   const qc = useQueryClient();
@@ -133,7 +157,7 @@ function CatalogoLavorazioniPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Catalogo lavorazioni"
+        title="Lavorazioni"
         description={`${macrovoci.length} macrovoci · ${totalSottovoci} sottovoci`}
         actions={
           canManage && (

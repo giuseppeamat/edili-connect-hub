@@ -94,7 +94,7 @@ export const importPrezziario = createServerFn({ method: "POST" })
       voci: z.array(z.object(datiVoce)).min(1, "Il file non contiene voci").max(5000, "Massimo 5.000 voci per file"),
       archivia_assenti: z.boolean(),
       atteso: z.object({
-        nuove: z.number().int().min(0), modificate: z.number().int().min(0), assenti: z.number().int().min(0),
+        nuove: z.number().int().min(0), modificate: z.number().int().min(0), assenti: z.number().int().min(0), revisione: z.string().min(1),
       }),
     }).parse(d),
   )
